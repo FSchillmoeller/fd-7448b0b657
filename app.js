@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "810bef4e1c";
+const APP_VERSION = "40b4b7d708";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -213,11 +213,83 @@ $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") mitPasswort()
 
 function sperren() {
   DK = null; DATEN = null; NAMEN = {};
+  const sich = document.getElementById("sicherheit"); if (sich) sich.hidden = true;
   document.querySelectorAll("section").forEach(s => s.innerHTML = "");
   $("#app").hidden = true; $("#sperre").hidden = false; fehler("");
 }
 $("#btn-sperren").onclick = sperren;
 $("#btn-neu").onclick = async () => { try { if (await neueVersion()) return; await oeffnenMitDk(DK); } catch (e) { fehler(e.message); } };
+
+// ------------------------------------------------------------------ Sicherheit: weiterer Passkey, Notfallpasswort ändern
+// Beides erzeugt eine neue finanz-zugang.json (Download) – der Mac übernimmt sie aus dem Eingang und ergänzt die bisherigen Einträge.
+function zugangHerunterladen(z) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(z, null, 1)], { type: "application/json" }));
+  a.download = "finanz-zugang.json";
+  a.click();
+}
+async function mitPasskeyEntsperren() {   // bestätigt mit einem vorhandenen Passkey, liefert KEK, Datenschlüssel und Namensschlüssel
+  const { id, prf } = await passkeyPrf(ZUGANG);
+  const kek = await kekAusPrf(prf);
+  const eintrag = ZUGANG.passkeys.find(p => p.id === id) || ZUGANG.passkeys[0];
+  const dkRoh = await entpacken(kek, eintrag.wrapped);
+  let nk = null;
+  const liste = ZUGANG.namen || [];
+  for (const e of [...liste.filter(x => x.id === id), ...liste.filter(x => x.id !== id)]) { try { nk = await entpacken(kek, e.wrapped); break; } catch { /* anderer Passkey */ } }
+  return { id, kek, dkRoh, nk };
+}
+function sicherheitZeigen() {
+  const n = (ZUGANG.passkeys || []).length, nn = (ZUGANG.namen || []).length;
+  $("#sich-stand").textContent = `${n} Passkey${n === 1 ? "" : "s"} hinterlegt · Notfallpasswort ${ZUGANG.passwort ? "gesetzt" : "nicht gesetzt"} · Kundennamen nur mit Passkey${nn ? ` (${nn} freigeschaltet)` : ""}`;
+  $("#sich-meldung").textContent = "";
+  $("#sicherheit").hidden = false;
+}
+$("#btn-sicherheit").onclick = sicherheitZeigen;
+$("#btn-sich-zu").onclick = () => { $("#sicherheit").hidden = true; $("#sich-pw1").value = ""; $("#sich-pw2").value = ""; };
+$("#btn-sich-passkey").onclick = async () => {
+  const msg = t => { $("#sich-meldung").innerHTML = t; };
+  try {
+    msg("Schritt 1 von 2: mit deinem bisherigen Passkey bestätigen …");
+    const { dkRoh, nk } = await mitPasskeyEntsperren();
+    msg("Schritt 2 von 2: neuen Passkey anlegen – im Fenster z. B. „Anderes Gerät“ oder „Sicherheitsschlüssel“ wählen …");
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: zufall(32), rp: { id: rpId, name: "Finanz-Dashboard" },
+      user: { id: zufall(16), name: "Finanzen (Ersatz)", displayName: "Finanz-Dashboard (Ersatz)" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      excludeCredentials: (ZUGANG.passkeys || []).map(p => ({ type: "public-key", id: b64ud(p.id) })),
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      timeout: 120000, extensions: { prf: { eval: { first: b64d(ZUGANG.prf_salt) } } } } });
+    const ext = cred.getClientExtensionResults().prf;
+    if (!ext || ext.enabled === false) throw new Error("Dieser Passkey unterstützt keine Verschlüsselung (PRF) – bitte ein anderes Gerät oder einen anderen Schlüssel wählen.");
+    const id = b64ue(cred.rawId);
+    let prf = ext.results && ext.results.first;
+    if (!prf) prf = (await passkeyPrf({ passkeys: [{ id }], prf_salt: ZUGANG.prf_salt })).prf;
+    const kek = await kekAusPrf(prf), heute = new Date().toISOString().slice(0, 10);
+    ZUGANG = { ...ZUGANG, passkeys: [...ZUGANG.passkeys, { id, angelegt: heute, wrapped: await verpacken(kek, dkRoh) }],
+      ...(nk ? { namen: [...(ZUGANG.namen || []), { id, angelegt: heute, wrapped: await verpacken(kek, nk) }] } : {}) };
+    zugangHerunterladen(ZUGANG);
+    sicherheitZeigen();
+    msg("✅ Neuer Passkey angelegt. Jetzt <b>finanz-zugang.json</b> aus Downloads in den Ordner <b>Eingang</b> ziehen – nach etwa 2 Minuten funktioniert er.");
+  } catch (e) {
+    msg(e.name === "NotAllowedError" ? "Abgebrochen." : e.name === "InvalidStateError" ? "Dieses Gerät hat schon einen Passkey fürs Dashboard (über iCloud geteilt) – bitte „Anderes Gerät“ oder einen Sicherheitsschlüssel wählen."
+      : "Fehler: " + esc(e.message || String(e)));
+  }
+};
+$("#btn-sich-pw").onclick = async () => {
+  const msg = t => { $("#sich-meldung").innerHTML = t; }, pw = $("#sich-pw1").value;
+  try {
+    if (pw.length < 20) throw new Error("Bitte mindestens 20 Zeichen – am besten 5–6 zufällige Wörter.");
+    if (pw !== $("#sich-pw2").value) throw new Error("Die beiden Eingaben stimmen nicht überein.");
+    msg("Mit deinem Passkey bestätigen …");
+    const { dkRoh } = await mitPasskeyEntsperren();
+    const ps = zufall(16), iter = 600000;
+    ZUGANG = { ...ZUGANG, passwort: { salt: b64e(ps), iter, wrapped: await verpacken(await kekAusPasswort(pw, ps, iter), dkRoh) } };
+    $("#sich-pw1").value = ""; $("#sich-pw2").value = "";
+    zugangHerunterladen(ZUGANG);
+    sicherheitZeigen();
+    msg("✅ Neues Notfallpasswort gesetzt. Jetzt <b>finanz-zugang.json</b> aus Downloads in den Ordner <b>Eingang</b> ziehen – danach gilt nur noch das neue Passwort.");
+  } catch (e) { msg(e.name === "NotAllowedError" ? "Abgebrochen." : "Fehler: " + esc(e.message || String(e))); }
+};
 // automatisch sperren, wenn die App länger als 5 Minuten im Hintergrund war
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { versteckt = Date.now(); if (namenSichtbar()) { NAMEN = {}; if (DK) zeichnen(); } }
@@ -847,9 +919,10 @@ function zeichneGImmobilie(D) {
         ${kpi("Mieteinnahmen mtl.", eur(miete), `davon euer Anteil ${eur(miete * a)} · deine Miete ${eur(eigeneMiete)}`)}
         ${kpi("Fläche (euer Anteil)", qm(o.flaeche_anteilig), "Erbbaurecht bis 2085")}
       </div>`
-      + card("Konten und Bankdarlehen", K.length ? tabelle([["Konto"], ["Stand", 1], [`euer Anteil (${anteilTxt(a)})`, 1], ["Stand vom", 1]],
-          [...K.slice().sort((x, y) => y.saldo - x.saldo).map(k => [esc(k.name), eur(k.saldo), eur(k.saldo * a), k.datum ? datumDe(k.datum) : "–"]),
-           [`<b>Summe</b>`, `<b>${eur(dlSum + kkSum)}</b>`, `<b>${eur((dlSum + kkSum) * a)}</b>`, ""]]) : leer("Keine Konten erfasst."), esc(o.konten_hinweis || ""))
+      + card("Konten und Bankdarlehen", K.length ? tabelle([["Konto"], ["Zins", 1], ["Rate mtl.", 1], ["Stand", 1], [`euer Anteil (${anteilTxt(a)})`, 1], ["Stand vom", 1]],
+          [...K.slice().sort((x, y) => y.saldo - x.saldo).map(k => [esc(k.name) + (k.art ? ` <span class="kl">${esc(k.art)}</span>` : ""), k.zins ? pct(k.zins, 2) : "–",
+             k.rate ? eur(k.rate) : k.zins_mtl ? eur(k.zins_mtl) + ' <span class="kl">Zins</span>' : "–", eur(k.saldo), eur(k.saldo * a), k.datum ? datumDe(k.datum) : "–"]),
+           [`<b>Summe</b>`, "", `<b>${eur(K.reduce((s, k) => s + (k.rate || k.zins_mtl || 0), 0))}</b>`, `<b>${eur(dlSum + kkSum)}</b>`, `<b>${eur((dlSum + kkSum) * a)}</b>`, ""]]) : leer("Keine Konten erfasst."), esc(o.konten_hinweis || ""))
       + (DP.length ? card("Depot (Tilgungsersatz)", tabelle([["Depot"], ["Wertpapier"], ["Stück", 1], ["Kurs", 1], ["Wert", 1], ["eingezahlt", 1], ["Sparrate", 1], [`euer Anteil (${anteilTxt(a)})`, 1]],
           DP.map(d => [esc(d.name) + ` <span class="kl">${esc(d.inhaber || "")}</span>`, esc(d.papier || ""), (d.stueck || 0).toLocaleString("de-DE"), `${eur(d.kurs)} <span class="kl">${d.kurs_datum ? datumDe(d.kurs_datum) : ""}</span>`,
             eur(d.wert), d.eingezahlt ? eur(d.eingezahlt) : "–", d.sparrate ? eur(d.sparrate) : "–", eur((d.wert || 0) * a)])),
