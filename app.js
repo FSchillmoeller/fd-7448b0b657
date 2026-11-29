@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "40b4b7d708";
+const APP_VERSION = "0a520dcde2";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1068,7 +1068,7 @@ function zeichneProvisionen(D) {
         jahre.map(j => { const x = BJ.get(j), geld = tys.filter(t => !t.includes("Sachleistung")).reduce((s, t) => s + (x[t] || 0), 0);
           return [j === pvJahr ? `<b>${esc(j)}</b>` : esc(j), ...tys.map(t => x[t] ? eurC(x[t]) : `<span class="kl">–</span>`), `<b>${eurC(geld)}</b>`]; }))
       : leer("Keine Boni für diese Nummer."),
-      "Boni = jährliche Erfolgsbeteiligung und Sonderzahlungen der Global-Finanz (per Brief, von Hand erfasst; später auch UFB/ULB über die Kontoauszüge) · nicht hier: Erfolgsbonus Finanzierungen (steckt je Finanzierung in der Provision), Kundenbetreuungsbonus (= Bestandsprovision), Beteiligungsplan (Altersvorsorge)");
+      "Boni = jährliche Erfolgsbeteiligung und Sonderzahlungen der Global-Finanz (per Brief, von Hand erfasst; später auch OFP/OLB über die Kontoauszüge) · nicht hier: Erfolgsbonus Finanzierungen (steckt je Finanzierung in der Provision), Kundenbetreuungsbonus (= Bestandsprovision), Beteiligungsplan (Altersvorsorge)");
   }
   h += card("Eingelesene Abrechnungen", AB.length ? tabelle([["Abrechnung"], ["Nummer"], ["Datum", 1], ["Positionen", 1], ["Netto", 1], ["Auszahlung", 1], ["Stornoreserve-Konto", 1], ["Prüfung"]],
       AB.slice().reverse().map(a => [`${a.periode ? monat(a.periode) : "–"} · ${esc(a.quelle === "FNZ" ? "FNZ Provisionsauszug" : a.art)}${a.lauf ? " Lauf " + esc(a.lauf) : ""}`, esc(a.nr || "–"), datumDe(a.datum), a.positionen, eurC(a.netto), eurC(a.auszahlung),
