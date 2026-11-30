@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "0a520dcde2";
+const APP_VERSION = "ce93c42346";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -469,7 +469,7 @@ function zeichneVermoegen(D) {
   const immoNetto = (t["Immobilien (Wert)"] || 0) + (t.Darlehen || 0) + (t.Mietkonten || 0);
   const mitEinz = DP.filter(d => d.eingezahlt != null && d.wert != null);
   const einz = mitEinz.reduce((a, d) => a + d.eingezahlt, 0), gew = mitEinz.reduce((a, d) => a + (d.wert - d.eingezahlt), 0);
-  const nKonten = V.konten.filter(k => k.art === "giro" || k.art === "tagesgeld").length;
+  const nKonten = V.konten.filter(k => k.bereich !== "geschaeft" && (k.art === "giro" || k.art === "tagesgeld")).length;
   const vl = V.verlauf.slice(-zeitraum - 1);
   const SV = V.sofort;
   let h = `<div class="card hero${SV ? " hero2" : ""}"><div class="hteil"><div class="l">Nettovermögen</div><div class="v">${eur(V.netto)}</div>
@@ -512,7 +512,7 @@ function zeichneVermoegen(D) {
 
 function zeichneKonten(D) {
   const S1 = css("--s1"), S2 = css("--s2");
-  const K = D.vermoegen.konten;
+  const K = D.vermoegen.konten.filter(k => k.bereich !== "geschaeft");
   const gruppen = [["Konten", K.filter(k => k.art === "giro" || k.art === "tagesgeld"), "v-konten"],
                    ["Vorsorge – kurzfristig verfügbar", K.filter(k => k.art === "vorsorge" && k.vorsorge === "kurzfristig"), "v-vorsorge"],
                    ["Vorsorge – langfristig", K.filter(k => k.art === "vorsorge" && k.vorsorge !== "kurzfristig"), "v-vorsorge-l"],
@@ -708,6 +708,10 @@ function zeichneGeschaeft(D) {
 
   // --- Cashflow
   let h = "";
+  const GK = (D.vermoegen.konten || []).filter(k => k.bereich === "geschaeft" && k.saldo != null);
+  if (GK.length) h += card("Geschäftskonten", tabelle([["Konto"], ["Stand", 1], ["vom", 1]],
+    GK.map(k => [esc(k.name) + (k.institut ? `<div class="klein">${esc(k.institut)}</div>` : ""), eur(k.saldo), datumDe(k.datum)])),
+    "letzter Stand aus Outbank · zählt nicht zum Privatvermögen");
   if (G.cashflow.length) h += card("Geschäftskonto: Ein- und Auszahlungen", legende([{ name: "Eingänge", farbe: S1 }, { name: "Ausgänge", farbe: S2 }])
     + platz("c-gcf", { labels: G.cashflow.map(c => c.m), xfmt: monat, art: "balken", serien: [{ name: "Eingänge", farbe: S1, werte: G.cashflow.map(c => c.ein) }, { name: "Ausgänge", farbe: S2, werte: G.cashflow.map(c => c.aus) }] }),
     "letzte 24 Monate, ohne Umbuchungen · Eingänge sind nicht gleich Umsatz, Ausgänge enthalten auch Privatentnahmen");
