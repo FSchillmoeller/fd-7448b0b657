@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "ce93c42346";
+const APP_VERSION = "a56d2f866a";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -298,7 +298,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let bereich = "privat";
-const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss" };
+const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte" };
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.tab === "vermoegen" && DATEN && vAnsicht !== "uebersicht") { vAnsicht = "uebersicht"; zeichneVermoegen(DATEN); }
   if (b.dataset.tab === "immobilien" && DATEN && immoDetail != null && b.getAttribute("aria-selected") === "true") { immoDetail = null; zeichneImmobilien(DATEN); }
@@ -314,6 +314,7 @@ function bereichWechseln(neu) {
   bereich = neu;
   document.querySelectorAll(".bereiche button").forEach(x => x.setAttribute("aria-selected", x.dataset.bereich === neu));
   $("#tabs-privat").hidden = neu !== "privat"; $("#tabs-geschaeft").hidden = neu !== "geschaeft"; $("#g-kopf").hidden = neu !== "geschaeft";
+  $("#tabs-kontakte").hidden = true;   // nur eine Seite – keine Unter-Tabs nötig
   document.querySelector(`.tabs button[data-tab="${letzterTab[neu]}"]`).click();
 }
 document.querySelectorAll(".bereiche button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.bereich));
@@ -456,7 +457,7 @@ function zurueck() { return `<button class="link" id="v-zurueck" style="padding:
 function vZeigen(a) { vAnsicht = a; zeichneVermoegen(DATEN); requestAnimationFrame(diagrammeZeichnen); window.scrollTo({ top: 0 }); }
 function tabWechseln(id) {
   const b = document.querySelector(`.tabs button[data-tab="${id}"]`);
-  const ber = b.closest("#tabs-geschaeft") ? "geschaeft" : "privat";
+  const ber = b.closest("#tabs-geschaeft") ? "geschaeft" : b.closest("#tabs-kontakte") ? "kontakte" : "privat";
   if (ber !== bereich) { letzterTab[ber] = id; bereichWechseln(ber); } else b.click();
 }
 
@@ -1410,6 +1411,50 @@ function zeichneSteuern(D) {
   document.querySelectorAll("#seg-st button").forEach(b => b.onclick = () => { stJahr = +b.dataset.j; zeichneSteuern(D); requestAnimationFrame(diagrammeZeichnen); });
 }
 
+// ------------------------------------------------------------------ Kontakte
+let kSuche = "";
+function zeichneKontakte(D) {
+  const K = D.kontakte || {}, S = K.stand, L = K.aenderungen || [], KN = NM()._kontakte || {};
+  const zahl = n => n == null ? "–" : Number(n).toLocaleString("de-DE");
+  const anteil = n => S && S.anzahl ? Math.round(n / S.anzahl * 100) + " % der Kontakte" : "";
+  const vor30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const monat = L.filter(a => (a.zeit || "") >= vor30).length;
+  let h = `<div class="grid kpis">`
+    + kpi("Kontakte", zahl(S && S.anzahl), S ? "gezählt am " + datumDe(S.zeit.slice(0, 10)) : "noch nicht gezählt")
+    + kpi("Änderungen (30 Tage)", zahl(monat), `${zahl(K.gesamt || 0)} insgesamt`)
+    + kpi("mit Telefon", zahl(S && S.mit_telefon), anteil(S && S.mit_telefon))
+    + kpi("mit E-Mail", zahl(S && S.mit_email), anteil(S && S.mit_email))
+    + kpi("mit Adresse", zahl(S && S.mit_adresse), anteil(S && S.mit_adresse))
+    + kpi("mit Geburtstag", zahl(S && S.mit_geburtstag), anteil(S && S.mit_geburtstag))
+    + `</div>`;
+  const sichtbar = namenSichtbar() && Object.keys(KN).length > 0;
+  const knopf = namenFreigeschaltet() ? ` <button class="icon-btn" id="btn-namen-k">${namenSichtbar() ? "Namen ausblenden" : "Namen einblenden (Face ID)"}</button>` : "";
+  const q = kSuche.trim().toLowerCase();
+  const zeilen = L.filter(a => !q || (KN[a.k] && (KN[a.k].name + " " + KN[a.k].details.map(d => d.join(" ")).join(" ")).toLowerCase().includes(q))
+                          || a.felder.join(" ").toLowerCase().includes(q)).map(a => {
+    const x = KN[a.k], wann = datumDe((a.zeit || "").slice(0, 10)) + " " + (a.zeit || "").slice(11, 16);
+    const was = a.neu ? "neu angelegt" : a.felder.join(", ");
+    const kopf = `<summary><span class="k-wann">${wann}</span><b>${x && x.name ? esc(x.name) : "Kontakt"}</b><span class="k-was">${esc(was)}</span></summary>`;
+    const det = x ? x.details.map(([f, art, t]) => `<li><span class="k-art ${art === "neu" ? "neu" : art === "entfernt" ? "entfernt" : ""}">${esc(art)}</span>${esc(f)}: ${esc(t)}</li>`).join("")
+                  : `<li class="kl">${a.anzahl} Änderung(en) an: ${esc(a.felder.join(", "))}. Einzelheiten mit „Namen einblenden“.</li>`;
+    return `<details class="k-ae">${kopf}<ul>${det}</ul></details>`;
+  }).join("");
+  h += card(`Änderungsprotokoll${knopf}`,
+    (L.length ? `<input class="k-such" id="k-such" type="search" placeholder="${sichtbar ? "Name, Ort, Feld suchen …" : "Feld suchen (z. B. Adresse) …"}" value="${esc(kSuche)}">` : "")
+    + (zeilen || `<p class="kl">${L.length ? "Keine Treffer." : "Noch keine Änderungen. Wirf mir Kontaktdaten im Chat zu – nach deinem Häkchen landen sie hier."}</p>`),
+    "Jede Änderung, die du im Chat abgehakt hast – mit vorher und nachher. Vor der ersten Änderung eines Tages wird eine Sicherung aller Kontakte angelegt.");
+  $("#kontakte").innerHTML = h;
+  const s = $("#k-such");
+  if (s) s.oninput = e => { kSuche = e.target.value; const pos = e.target.selectionStart; zeichneKontakte(D); const n = $("#k-such"); n.focus(); n.setSelectionRange(pos, pos); };
+  const bn = $("#btn-namen-k");
+  if (bn) bn.onclick = async () => {
+    if (namenSichtbar()) { NAMEN = {}; zeichneKontakte(D); return; }
+    bn.disabled = true;
+    try { await namenEinblenden(); zeichneKontakte(D); }
+    catch (e) { bn.disabled = false; if (e.name !== "NotAllowedError") hinweisBanner(esc(e.message || String(e))); }
+  };
+}
+
 function zeichnen() {
   for (const k in plaetze) delete plaetze[k];
   const D = DATEN, S1 = css("--s1"), S2 = css("--s2"), S3 = css("--s3"), S4 = css("--s4");
@@ -1422,6 +1467,7 @@ function zeichnen() {
   zeichneGeschaeft(D);
   zeichneImmobilien(D);
   zeichneSteuern(D);
+  zeichneKontakte(D);
 
   // ---------- Fuß
   const P = D.dokumente.pruefen;
