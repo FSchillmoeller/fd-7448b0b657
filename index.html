@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -253,6 +253,7 @@ footer details { margin-top: 6px; }
         <button role="tab" data-bereich="privat" aria-selected="true">Privat</button>
         <button role="tab" data-bereich="geschaeft" aria-selected="false">Geschäft</button>
         <button role="tab" data-bereich="kontakte" aria-selected="false">Kontakte</button>
+        <button role="tab" data-bereich="crm" aria-selected="false">CRM</button>
       </div>
       <div class="tabs" role="tablist" id="tabs-privat">
         <button role="tab" data-tab="vermoegen" aria-selected="true">Vermögen</button>
@@ -267,6 +268,13 @@ footer details { margin-top: 6px; }
         <button role="tab" data-tab="g-provisionen">Provisionen</button>
         <button role="tab" data-tab="g-einnahmen">Einnahme&shy;quellen</button>
         <button role="tab" data-tab="g-immobilie">Immobilie</button>
+      </div>
+      <div class="tabs" role="tablist" id="tabs-crm" hidden>
+        <button role="tab" data-tab="crm-board" aria-selected="true">Board</button>
+        <button role="tab" data-tab="crm-events">Veranstaltungen</button>
+        <button role="tab" data-tab="crm-verkauf">Verkäufe</button>
+        <button role="tab" data-tab="crm-stat">Statistik</button>
+        <button role="tab" data-tab="crm-orga">Orga</button>
       </div>
       <div class="tabs" role="tablist" id="tabs-kontakte" hidden>
         <button role="tab" data-tab="kontakte" aria-selected="true">Kontakte</button>
@@ -284,9 +292,16 @@ footer details { margin-top: 6px; }
     <section id="g-einnahmen"></section>
     <section id="g-immobilie"></section>
     <section id="kontakte"></section>
+    <section id="crm-board"></section>
+    <section id="crm-events"></section>
+    <section id="crm-verkauf"></section>
+    <section id="crm-stat"></section>
+    <section id="crm-orga"></section>
     <footer id="fuss"></footer>
   </div>
 </div>
-<script src="app.js?v=a56d2f866a"></script>
+<link rel="stylesheet" href="crm.css?v=05d15f3418">
+<script src="app.js?v=05d15f3418"></script>
+<script src="crm.js?v=05d15f3418"></script>
 </body>
 </html>
