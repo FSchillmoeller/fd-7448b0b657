@@ -391,13 +391,14 @@ function zeichneVeranstaltungen(d) {
 
 // ------------------------------------------------------------------ Verkäufe
 function zeichneVerkaeufe(d) {
-  const vs = Object.entries(d.verkaeufe).filter(([, v]) => {
+  const alleV = Object.entries(d.verkaeufe).filter(([, v]) => {
     const b = v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater);
     if (crmWelt !== "alle" && (crmWelt === "meine") !== meineWelt(d, b)) return false;
     if (crmBerater && crmBerater !== "__ohne" && b !== crmBerater) return false;
     const q = crmSuche.trim().toLowerCase();
     return !q || [v.objekt, v.ort, v.einheit, v.kaeufer, b, v.pid && d.personen[v.pid] && d.personen[v.pid].name].join(" ").toLowerCase().includes(q);
   });
+  const vs = alleV.filter(([, v]) => !v.kategorie), leads = alleV.filter(([, v]) => v.kategorie);
   const name = v => v.pid && d.personen[v.pid] ? d.personen[v.pid].name : (v.kaeufer || "–");
   const anz = v => v.stellplatz ? 0 : (v.anzahl ?? 1), einh = vs.reduce((s, [, v]) => s + anz(v), 0);
   const gfe = vs.reduce((s, [, v]) => s + (v.gf_einheiten || 0), 0), mitAbr = vs.filter(([, v]) => v.gf_einheiten).length;
@@ -413,6 +414,9 @@ function zeichneVerkaeufe(d) {
     [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, (anz(v) > 1 ? anz(v) + " × " : "") + (v.stellplatz ? "🅿️ " : "") + esc(v.objekt || "Objekt offen") + (v.einheit ? ` <span class="kl">${esc(v.einheit)}</span>` : ""), esc(v.berater || "") + (v.geteilt_mit ? ` <span class="kl">(geteilt mit ${esc(v.geteilt_mit)})</span>` : ""), v.datum ? datumDe(v.datum) : "–", v.kaufpreis ? eur(v.kaufpreis) : "–", v.gf_einheiten ? Math.round(v.gf_einheiten).toLocaleString("de-DE") : "–"]);
   h += card(`Alle Verkäufe <button class="icon-btn" id="crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1], ["Einh.", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
     "Quelle: Vertragsliste (alle abgerechneten Verträge), Objekte aus den Projektordnern, Kaufpreise, Provision und Einheiten aus deinen Provisionsabrechnungen.");
+  if (leads.length) h += card(`Separat: ${esc([...new Set(leads.map(([, v]) => v.kategorie))].join(", "))} <span class="kl">${leads.length}</span>`,
+    tabelle([["Kunde"], ["Berater"], ["Datum"]], leads.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) => [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, esc(v.berater || "offen"), v.datum ? datumDe(v.datum) : "–"])),
+    "Nicht in den Immobilien-Verkäufen gezählt – hier geht es nur um die Vermittlung von Leads.");
   $("#crm-verkauf").innerHTML = h;
   filterBinden($("#crm-verkauf"), crmZeichnen); crmStatus();
   document.querySelectorAll("#crm-verkauf [data-vid]").forEach(el => el.onclick = () => verkaufForm(el.dataset.vid));
