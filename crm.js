@@ -399,17 +399,17 @@ function zeichneVerkaeufe(d) {
     return !q || [v.objekt, v.ort, v.einheit, v.kaeufer, b, v.pid && d.personen[v.pid] && d.personen[v.pid].name].join(" ").toLowerCase().includes(q);
   });
   const name = v => v.pid && d.personen[v.pid] ? d.personen[v.pid].name : (v.kaeufer || "–");
-  const anz = v => v.anzahl || 1, einh = vs.reduce((s, [, v]) => s + anz(v), 0);
+  const anz = v => v.stellplatz ? 0 : (v.anzahl ?? 1), einh = vs.reduce((s, [, v]) => s + anz(v), 0);
   const vol = vs.reduce((s, [, v]) => s + (v.kaufpreis || 0), 0), prov = vs.reduce((s, [, v]) => s + (v.provision || 0), 0);
   const ohnePreis = vs.filter(([, v]) => !v.kaufpreis).length;
   const gruppe = f => { const g = {}; vs.forEach(([, v]) => { const k = f(v) || "unbekannt"; g[k] = (g[k] || 0) + anz(v); }); return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([label, wert]) => ({ label, wert })); };
   let h = filterKopf(d, false) + `<div class="crm-status"></div>`;
-  h += `<div class="grid kpis">${kpi("Verkaufte Einheiten", zahl(einh), new Set(vs.map(([, v]) => v.pid || v.kaeufer)).size + " Käufer")}${kpi("Volumen", vol ? eur(vol) : "–", ohnePreis ? `${ohnePreis} ohne Kaufpreis` : "")}${kpi("Provision", prov ? eur(prov) : "–")}${kpi("Objekte", zahl(new Set(vs.map(([, v]) => v.objekt).filter(Boolean)).size))}</div>`;
+  h += `<div class="grid kpis">${kpi("Verkaufte Einheiten", zahl(einh), new Set(vs.map(([, v]) => v.pid || v.kaeufer)).size + " Käufer" + (vs.some(([, v]) => v.stellplatz) ? ` · ${vs.filter(([, v]) => v.stellplatz).length} Stellplätze extra` : ""))}${kpi("Volumen", vol ? eur(vol) : "–", ohnePreis ? `${ohnePreis} ohne Kaufpreis` : "")}${kpi("Provision", prov ? eur(prov) : "–")}${kpi("Objekte", zahl(new Set(vs.map(([, v]) => v.objekt).filter(Boolean)).size))}</div>`;
   h += `<div class="grid crm-2">` + card("Nach Objekt", vs.length ? balken(gruppe(v => v.objekt)) : leer("–"))
     + card("Nach Berater", vs.length ? balken(gruppe(v => v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater)), x => x) : leer("–"))
     + card("Nach Jahr", vs.length ? balken(gruppe(v => (v.datum || "").slice(0, 4) || "ohne Datum").sort((a, b) => a.label.localeCompare(b.label))) : leer("–")) + `</div>`;
   const zeilen = vs.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) =>
-    [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, (anz(v) > 1 ? anz(v) + " × " : "") + esc(v.objekt || "Objekt offen") + (v.einheit ? ` <span class="kl">${esc(v.einheit)}</span>` : ""), esc(v.berater || ""), v.datum ? datumDe(v.datum) : "–", v.kaufpreis ? eur(v.kaufpreis) : "–"]);
+    [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, (anz(v) > 1 ? anz(v) + " × " : "") + (v.stellplatz ? "🅿️ " : "") + esc(v.objekt || "Objekt offen") + (v.einheit ? ` <span class="kl">${esc(v.einheit)}</span>` : ""), esc(v.berater || ""), v.datum ? datumDe(v.datum) : "–", v.kaufpreis ? eur(v.kaufpreis) : "–"]);
   h += card(`Alle Verkäufe <button class="icon-btn" id="crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
     "Aus Trello übernommen (Objekte aus deinen Häkchen). Lade deine Verkaufsliste hoch, dann ergänze ich Kaufpreise, Daten und die Verkäufe deiner Orga.");
   $("#crm-verkauf").innerHTML = h;
@@ -451,7 +451,7 @@ function zeichneStatistik(d) {
 function zeichneBerater(d) {
   const ps = Object.values(d.personen).filter(p => !p.archiviert);
   const zeilen = beraterListe(d).map(b => {
-    const x = d.berater[b], n = ps.filter(p => p.berater === b).length, g = Object.values(d.verkaeufe).filter(v => v.berater === b).reduce((s, v) => s + (v.anzahl || 1), 0);
+    const x = d.berater[b], n = ps.filter(p => p.berater === b).length, g = Object.values(d.verkaeufe).filter(v => v.berater === b).reduce((s, v) => s + (v.stellplatz ? 0 : (v.anzahl ?? 1)), 0);
     const ev = Object.values(d.veranstaltungen).filter(e => (e.teilnehmer || []).some(t => t.berater === b || t.berater_selbst === b)).length;
     const sch = x.ich ? `<span class="kl">ich</span>` : `<label class="crm-check"><input type="checkbox" data-orga="${esc(b)}" ${x.orga ? "checked" : ""}> Orga</label> <label class="crm-check"><input type="checkbox" data-ehem="${esc(b)}" ${x.ehemalig ? "checked" : ""} ${x.orga ? "" : "disabled"}> früher</label>`;
     return [esc(b) + (x.kuerzel ? ` <button class="link crm-pl" data-umben="${esc(b)}">umbenennen</button>` : ""), sch, n, ev, g];
