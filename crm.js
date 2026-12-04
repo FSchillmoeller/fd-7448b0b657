@@ -415,8 +415,8 @@ function zeichneVerkaeufe(d) {
   h += card(`Alle Verkäufe <button class="icon-btn" id="crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1], ["Einh.", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
     "Quelle: Vertragsliste (alle abgerechneten Verträge), Objekte aus den Projektordnern, Kaufpreise, Provision und Einheiten aus deinen Provisionsabrechnungen.");
   if (leads.length) h += card(`Separat: ${esc([...new Set(leads.map(([, v]) => v.kategorie))].join(", "))} <span class="kl">${leads.length}</span>`,
-    tabelle([["Kunde"], ["Berater"], ["Datum"]], leads.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) => [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, esc(v.berater || "offen"), v.datum ? datumDe(v.datum) : "–"])),
-    "Nicht in den Immobilien-Verkäufen gezählt – hier geht es nur um die Vermittlung von Leads.");
+    tabelle([["Kunde"], ["Art"], ["Berater"], ["Datum"]], leads.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) => [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, esc(v.kategorie.split(" (")[0]), esc(v.berater || "offen"), v.datum ? datumDe(v.datum) : "–"])),
+    "Nicht in den Immobilien-Verkäufen gezählt: PlanetHome ist nur Lead-Vermittlung, Altbestand sind Verträge mit Beginn vor 2015 (vorhandene Immobilien, kein Verkauf aus der Orga).");
   $("#crm-verkauf").innerHTML = h;
   filterBinden($("#crm-verkauf"), crmZeichnen); crmStatus();
   document.querySelectorAll("#crm-verkauf [data-vid]").forEach(el => el.onclick = () => verkaufForm(el.dataset.vid));
