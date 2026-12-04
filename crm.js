@@ -288,7 +288,7 @@ function detailOeffnen(pid) {
     <h3>Verlauf</h3>
     <ul class="crm-verlauf">${[...(p.verlauf || [])].reverse().map(v => `<li><span class="kl">${datumDe(v.datum)}</span> ${ART[v.art] || "•"} ${esc(v.text)}</li>`).join("") || "<li class='kl'>noch nichts</li>"}</ul>
     <h3>Verkäufe</h3>
-    ${verk.map(([vid, v]) => `<div class="crm-zeile"><button class="link" data-vid="${vid}">${(v.anzahl || 1) > 1 ? v.anzahl + " × " : ""}${esc(v.objekt || "Objekt offen")}${v.einheit ? " · " + esc(v.einheit) : ""}${v.kaufpreis ? " · " + eur(v.kaufpreis) : ""}${v.datum ? " · " + datumDe(v.datum) : ""}</button></div>`).join("")}
+    ${verk.map(([vid, v]) => `<div class="crm-zeile"><button class="link" data-vid="${vid}">${(v.anzahl || 1) > 1 ? v.anzahl + " × " : ""}${esc(v.objekt || "Objekt offen")}${v.einheit ? " · " + esc(v.einheit) : ""}${v.kaufpreis ? " · " + eur(v.kaufpreis) : ""}${v.datum ? " · " + datumDe(v.datum) : ""}${v.gf_einheiten ? " · " + Math.round(v.gf_einheiten) + " Einh." : ""}${v.stellplatz ? " · Stellplatz" : ""}</button></div>`).join("")}
     <button class="link" id="crm-verkauf-neu">＋ Verkauf erfassen</button>
     <div class="crm-zeile" style="justify-content:space-between;margin-top:10px"><span class="kl">angelegt ${datumDe(p.erstellt)}</span><button class="link" id="crm-archivieren" style="color:var(--rot)">Archivieren</button></div>`);
   $("#crm-zu").onclick = modalZu;
@@ -400,18 +400,19 @@ function zeichneVerkaeufe(d) {
   });
   const name = v => v.pid && d.personen[v.pid] ? d.personen[v.pid].name : (v.kaeufer || "–");
   const anz = v => v.stellplatz ? 0 : (v.anzahl ?? 1), einh = vs.reduce((s, [, v]) => s + anz(v), 0);
+  const gfe = vs.reduce((s, [, v]) => s + (v.gf_einheiten || 0), 0), mitAbr = vs.filter(([, v]) => v.gf_einheiten).length;
   const vol = vs.reduce((s, [, v]) => s + (v.kaufpreis || 0), 0), prov = vs.reduce((s, [, v]) => s + (v.provision || 0), 0);
   const ohnePreis = vs.filter(([, v]) => !v.kaufpreis).length;
   const gruppe = f => { const g = {}; vs.forEach(([, v]) => { const k = f(v) || "unbekannt"; g[k] = (g[k] || 0) + anz(v); }); return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([label, wert]) => ({ label, wert })); };
   let h = filterKopf(d, false) + `<div class="crm-status"></div>`;
-  h += `<div class="grid kpis">${kpi("Verkaufte Einheiten", zahl(einh), new Set(vs.map(([, v]) => v.pid || v.kaeufer)).size + " Käufer" + (vs.some(([, v]) => v.stellplatz) ? ` · ${vs.filter(([, v]) => v.stellplatz).length} Stellplätze extra` : ""))}${kpi("Volumen", vol ? eur(vol) : "–", ohnePreis ? `${ohnePreis} ohne Kaufpreis` : "")}${kpi("Provision", prov ? eur(prov) : "–")}${kpi("Objekte", zahl(new Set(vs.map(([, v]) => v.objekt).filter(Boolean)).size))}</div>`;
+  h += `<div class="grid kpis">${kpi("Verkaufte Wohnungen", zahl(einh), new Set(vs.map(([, v]) => v.pid || v.kaeufer)).size + " Käufer" + (vs.some(([, v]) => v.stellplatz) ? ` · ${vs.filter(([, v]) => v.stellplatz).length} Stellplätze extra` : ""))}${kpi("Volumen", vol ? eur(vol) : "–", ohnePreis ? `${ohnePreis} ohne Kaufpreis` : "")}${kpi("Einheiten (abgerechnet)", gfe ? Math.round(gfe).toLocaleString("de-DE") : "–", mitAbr ? `aus ${mitAbr} Abrechnungspositionen` : "")}${kpi("Deine Provision", prov ? eur(prov) : "–")}${kpi("Objekte", zahl(new Set(vs.map(([, v]) => v.objekt).filter(Boolean)).size))}</div>`;
   h += `<div class="grid crm-2">` + card("Nach Objekt", vs.length ? balken(gruppe(v => v.objekt)) : leer("–"))
-    + card("Nach Berater", vs.length ? balken(gruppe(v => v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater)), x => x) : leer("–"))
+    + card("Nach Berater", vs.length ? balken(gruppe(v => v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater)).map(g => { const e = vs.filter(([, v]) => (v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater) || "unbekannt") === g.label).reduce((s, [, v]) => s + (v.gf_einheiten || 0), 0); return { ...g, zusatz: e ? Math.round(e).toLocaleString("de-DE") + " Einh." : "" }; }), x => x) : leer("–"), "Wohnungen · abgerechnete Einheiten")
     + card("Nach Jahr", vs.length ? balken(gruppe(v => (v.datum || "").slice(0, 4) || "ohne Datum").sort((a, b) => a.label.localeCompare(b.label))) : leer("–")) + `</div>`;
   const zeilen = vs.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) =>
-    [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, (anz(v) > 1 ? anz(v) + " × " : "") + (v.stellplatz ? "🅿️ " : "") + esc(v.objekt || "Objekt offen") + (v.einheit ? ` <span class="kl">${esc(v.einheit)}</span>` : ""), esc(v.berater || ""), v.datum ? datumDe(v.datum) : "–", v.kaufpreis ? eur(v.kaufpreis) : "–"]);
-  h += card(`Alle Verkäufe <button class="icon-btn" id="crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
-    "Aus Trello übernommen (Objekte aus deinen Häkchen). Lade deine Verkaufsliste hoch, dann ergänze ich Kaufpreise, Daten und die Verkäufe deiner Orga.");
+    [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, (anz(v) > 1 ? anz(v) + " × " : "") + (v.stellplatz ? "🅿️ " : "") + esc(v.objekt || "Objekt offen") + (v.einheit ? ` <span class="kl">${esc(v.einheit)}</span>` : ""), esc(v.berater || "") + (v.geteilt_mit ? ` <span class="kl">(geteilt mit ${esc(v.geteilt_mit)})</span>` : ""), v.datum ? datumDe(v.datum) : "–", v.kaufpreis ? eur(v.kaufpreis) : "–", v.gf_einheiten ? Math.round(v.gf_einheiten).toLocaleString("de-DE") : "–"]);
+  h += card(`Alle Verkäufe <button class="icon-btn" id="crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1], ["Einh.", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
+    "Quelle: Vertragsliste (alle abgerechneten Verträge), Objekte aus den Projektordnern, Kaufpreise, Provision und Einheiten aus deinen Provisionsabrechnungen.");
   $("#crm-verkauf").innerHTML = h;
   filterBinden($("#crm-verkauf"), crmZeichnen); crmStatus();
   document.querySelectorAll("#crm-verkauf [data-vid]").forEach(el => el.onclick = () => verkaufForm(el.dataset.vid));
