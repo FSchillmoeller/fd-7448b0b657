@@ -6,7 +6,7 @@
    Wiedervorlagen aus dem Immobilien-CRM erscheinen mit, werden aber dort bearbeitet. */
 
 let AUFG = null, AUFG_GELADEN = 0, AUFG_OFFEN = [], AUFG_FREMD = [];
-let aBereich = "", aSuche = "";
+let aBereich = "", aSuche = "", aVorschlagAlle = false;
 const aufgAAD = enc.encode("finanz-aufgaben v1");
 const A_DRINGEND = ["ueberfaellig", "heute", "nachfassen", "reagieren"];
 
@@ -119,6 +119,14 @@ function aStand() {
         setze(d[op.aid], f);
         continue;
       }
+      if (op.art === "vorschlag_annehmen") {
+        const vs = (AUFG.vorschlaege || {})[op.vid];
+        if (!vs || d[op.aid]) continue;
+        d[op.aid] = { status: "offen", erstellt: z, geaendert: z, quelle: vs.quelle || "Mail", titel: vs.titel, art: vs.art, bereich: vs.bereich,
+                      kontakt: vs.kontakt, kanal: "mail", betreff: vs.betreff, verlauf: [{ zeit: z, art: "angelegt", text: "Aus Mail übernommen" }],
+                      ...(vs.art === "warten" ? { gesendet_am: (vs.datum || z).slice(0, 10) } : {}), ...(op.felder || {}) };
+        continue;
+      }
       var a = d[op.aid];
       if (!a) continue;
       a.geaendert = z;
@@ -163,6 +171,31 @@ function aGruppen(d) {
   const sort = (x, y) => (!!y.wichtig - !!x.wichtig) || (x.faellig || "9999").localeCompare(y.faellig || "9999") || (x.erstellt || "").localeCompare(y.erstellt || "");
   for (const k in g) g[k].sort(k === "nachfassen" || k === "warten" ? (x, y) => y.tage_offen - x.tage_offen : sort);
   return g;
+}
+
+function aVorschlaege() {   // noch offene Vorschläge (ohne die, die hier schon angenommen/abgelehnt wurden)
+  const V = { ...(AUFG.vorschlaege || {}) };
+  for (const op of [...AUFG_FREMD, ...AUFG_OFFEN]) {
+    if (op.art !== "vorschlag_annehmen" && op.art !== "vorschlag_ablehnen") continue;
+    const v = V[op.vid]; delete V[op.vid];
+    if (op.absender_ignorieren && v && v.adresse) for (const k of Object.keys(V)) if (V[k].adresse === v.adresse) delete V[k];
+  }
+  return Object.entries(V).sort((x, y) => (y[1].datum || "").localeCompare(x[1].datum || ""));
+}
+function aVorschlagKarte() {
+  const L = aVorschlaege(), B = AUFG.bereiche || {};
+  if (!L.length) return "";
+  const zeigen = aVorschlagAlle ? L : L.slice(0, 12);
+  const zeilen = zeigen.map(([vid, v]) => `<div class="a-zeile a-vorschlag"><span class="a-haken a-leer">${v.art === "warten" ? "⏳" : "↩︎"}</span>
+    <div class="a-mitte"><div class="a-titel">${esc(v.titel)}</div>
+      <div class="crm-chips"><span class="crm-chip">${v.art === "warten" ? "Warte auf Antwort" : "Reagieren"}</span>
+        ${v.kontakt ? `<span class="crm-chip obj">${esc(v.kontakt)}</span>` : ""}<span class="crm-chip">${datumDe((v.datum || "").slice(0, 10))}</span>
+        <select class="a-v-ber" data-vid="${esc(vid)}">${Object.entries(B).map(([k, t]) => `<option value="${k}" ${k === v.bereich ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
+      <div class="crm-letzt">✉️ ${esc(v.betreff || "")}</div></div>
+    <div class="a-knoepfe"><button class="a-k a-ja" data-vid="${esc(vid)}">Übernehmen</button><button class="a-k" data-nein="${esc(vid)}">Nein</button><button class="a-k" data-nie="${esc(vid)}" title="Diesen Absender nie mehr vorschlagen">Absender nie</button></div></div>`).join("");
+  return card(`Vorschläge aus Mail <span class="kl">${L.length}</span>`, `<div class="a-liste">${zeilen}</div>`
+    + (L.length > zeigen.length ? `<button class="link a-v-alle">Alle ${L.length} anzeigen</button>` : ""),
+    "Von deiner lokalen KI auf dem Mac erkannt – erst mit „Übernehmen“ wird daraus eine Aufgabe. Antwortest du per Mail, verschwindet der Vorschlag von selbst.");
 }
 
 // ------------------------------------------------------------------ Darstellung
@@ -212,7 +245,7 @@ function zeichneAHeute(g) {
   const n = k => g[k].length;
   const kopf = `<div class="a-kacheln">${[["ueberfaellig", "überfällig", "rot"], ["heute", "heute", ""], ["nachfassen", "nachfassen", "a-gelb"], ["reagieren", "reagieren", ""], ["warten", "warte auf Antwort", ""]]
     .map(([k, t, c]) => `<div class="a-kachel ${n(k) ? c : ""}"><b>${n(k)}</b><span>${t}</span></div>`).join("")}</div>`;
-  let h = aKopf(false) + kopf;
+  let h = aKopf(false) + kopf + aVorschlagKarte();
   const T = AUFG.gruppen_titel || {};
   for (const k of [...A_DRINGEND, "woche"]) if (g[k].length || A_DRINGEND.includes(k)) h += aListe(T[k] || k, g[k]);
   if (!A_DRINGEND.some(k => g[k].length)) h = h.replace(/(<div class="card">)/, `$1<p class="a-gut">Heute ist nichts Dringendes offen.</p>`);
@@ -246,6 +279,14 @@ function aBinden() {
     const n = document.querySelector("section.on .a-f-such"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
   });
   root.querySelectorAll("[data-detail]").forEach(el => el.onclick = () => aEditor(el.dataset.detail));
+  root.querySelectorAll(".a-ja").forEach(b => b.onclick = () => {
+    const sel = document.querySelector(`.a-v-ber[data-vid="${CSS.escape(b.dataset.vid)}"]`), v = (AUFG.vorschlaege || {})[b.dataset.vid] || {};
+    aOp("vorschlag_annehmen", { vid: b.dataset.vid, aid: "a" + [...zufall(5)].map(x => x.toString(16).padStart(2, "0")).join(""),
+                                ...(sel && sel.value !== v.bereich ? { felder: { bereich: sel.value } } : {}) });
+  });
+  root.querySelectorAll("[data-nein]").forEach(b => b.onclick = () => aOp("vorschlag_ablehnen", { vid: b.dataset.nein }));
+  root.querySelectorAll("[data-nie]").forEach(b => b.onclick = () => aOp("vorschlag_ablehnen", { vid: b.dataset.nie, absender_ignorieren: true }));
+  root.querySelectorAll(".a-v-alle").forEach(b => b.onclick = () => { aVorschlagAlle = true; aufgZeichnen(); });
   root.querySelectorAll("#a-heute [data-crm], #a-warten [data-crm], #a-alle [data-crm]").forEach(el => el.onclick = () => {
     if (typeof CRM !== "undefined" && CRM && CRM.personen && CRM.personen[el.dataset.crm]) detailOeffnen(el.dataset.crm);
     else hinweisBanner("Diese Wiedervorlage gehört zum Immobilien-CRM – bitte dort öffnen.");

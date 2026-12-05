@@ -26,3 +26,6 @@ button.a-haken:hover { border-color: var(--gruen); color: var(--gruen); }
 .a-gut { margin: 0 0 6px; color: var(--gruen); font-weight: 600; }
 #a-heute .card, #a-warten .card, #a-alle .card, #a-erledigt .card { margin-bottom: 12px; }
 @media (max-width: 560px) { .a-zeile { flex-wrap: wrap; } .a-knoepfe { width: 100%; justify-content: flex-start; padding-left: 40px; } }
+.a-vorschlag .a-titel { font-weight: 500; }
+.a-v-ber { font: inherit; font-size: 11.5px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--t2); padding: 0 4px; }
+.a-ja { border-color: var(--gruen); color: var(--gruen); font-weight: 600; }
