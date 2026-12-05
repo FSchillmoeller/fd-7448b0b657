@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "c0f2c8ca24";
+const APP_VERSION = "e66b6c5d89";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1431,6 +1431,26 @@ function zeichneKontakte(D) {
     + kpi("mit Adresse", zahl(S && S.mit_adresse), anteil(S && S.mit_adresse))
     + kpi("mit Geburtstag", zahl(S && S.mit_geburtstag), anteil(S && S.mit_geburtstag))
     + `</div>`;
+  // ---- Geburtstage: Anzahl ohne Namen, Liste nur mit eingeblendeten Namen
+  const heute0 = new Date(); heute0.setHours(0, 0, 0, 0);
+  const inTagen = mmtt => { const [m, t] = mmtt.split("-").map(Number); let d = new Date(heute0.getFullYear(), m - 1, t);
+    if (d < heute0) d = new Date(heute0.getFullYear() + 1, m - 1, t); return Math.round((d - heute0) / 864e5); };
+  const GT = K.geburtstage_tage || [];
+  const g0 = GT.filter(x => inTagen(x) === 0).length, g7 = GT.filter(x => inTagen(x) <= 7).length, g30 = GT.filter(x => inTagen(x) <= 30).length;
+  const GL = NM()._geburtstage || [];
+  let gInhalt;
+  if (namenSichtbar() && GL.length) {
+    const bald = GL.map(([n, g, tel, fi]) => ({ n, g, tel, fi, d: inTagen(g.slice(5)), alter: +g.slice(0, 4) > 1900 ? (heute0.getFullYear() + (inTagen(g.slice(5)) && new Date(heute0.getFullYear(), +g.slice(5, 7) - 1, +g.slice(8, 10)) < heute0 ? 1 : 0)) - +g.slice(0, 4) : null }))
+      .filter(x => x.d <= 30).sort((a, b) => a.d - b.d);
+    gInhalt = bald.length ? tabelle([["Wann"], ["Name"], ["Alter", 1]], bald.map(x => [
+      x.d === 0 ? "<b>heute</b>" : x.d === 1 ? "morgen" : datumDe(heute0.getFullYear() + "-" + x.g.slice(5)).slice(0, 6) + ` <span class="kl">in ${x.d} T.</span>`,
+      esc(x.n) + (x.fi ? ` <span class="kl">${esc(x.fi)}</span>` : "") + (x.tel ? ` · <a href="tel:${esc(x.tel.replace(/[^+\d]/g, ""))}">anrufen</a>` : ""),
+      x.alter ?? "–"])) : `<p class="kl">In den nächsten 30 Tagen hat niemand Geburtstag.</p>`;
+  } else {
+    gInhalt = `<p class="kl">${g0 ? `<b>Heute ${g0}×</b> · ` : ""}${g7} in den nächsten 7 Tagen · ${g30} in 30 Tagen. Namen mit „Namen einblenden“.</p>`;
+  }
+  h += card(`Geburtstage${namenFreigeschaltet() && !namenSichtbar() ? ` <button class="icon-btn" id="btn-namen-g">Namen einblenden (Face ID)</button>` : ""}`, gInhalt,
+    `${zahl(GT.length)} Kontakte mit Geburtstag · jeden Morgen zusätzlich per Mail`);
   const sichtbar = namenSichtbar() && Object.keys(KN).length > 0;
   const knopf = namenFreigeschaltet() ? ` <button class="icon-btn" id="btn-namen-k">${namenSichtbar() ? "Namen ausblenden" : "Namen einblenden (Face ID)"}</button>` : "";
   const q = kSuche.trim().toLowerCase();
@@ -1450,6 +1470,12 @@ function zeichneKontakte(D) {
   $("#kontakte").innerHTML = h;
   const s = $("#k-such");
   if (s) s.oninput = e => { kSuche = e.target.value; const pos = e.target.selectionStart; zeichneKontakte(D); const n = $("#k-such"); n.focus(); n.setSelectionRange(pos, pos); };
+  const bg = $("#btn-namen-g");
+  if (bg) bg.onclick = async () => {
+    bg.disabled = true;
+    try { await namenEinblenden(); zeichneKontakte(D); }
+    catch (e) { bg.disabled = false; if (e.name !== "NotAllowedError") hinweisBanner(esc(e.message || String(e))); }
+  };
   const bn = $("#btn-namen-k");
   if (bn) bn.onclick = async () => {
     if (namenSichtbar()) { NAMEN = {}; zeichneKontakte(D); return; }
