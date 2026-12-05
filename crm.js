@@ -90,7 +90,7 @@ async function fremdeLaden() {   // Änderungen anderer Geräte, die der Mac noc
       const f = await ghFetch(e.path);
       if (!f.ok) continue;
       const ops = await crmEntschluesseln(JSON.parse(atob((await f.json()).content.replace(/\n/g, ""))));
-      CRM_FREMD.push(...ops.filter(o => !eigene.has(o.id) && !erledigt.has(o.id)));
+      CRM_FREMD.push(...ops.filter(o => o.modul !== "aufgaben" && !eigene.has(o.id) && !erledigt.has(o.id)));
     }
   } catch (e) { console.error(e); }
 }

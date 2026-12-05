@@ -252,6 +252,7 @@ footer details { margin-top: 6px; }
       <div class="bereiche" role="tablist" aria-label="Bereich">
         <button role="tab" data-bereich="privat" aria-selected="true">Privat</button>
         <button role="tab" data-bereich="geschaeft" aria-selected="false">Geschäft</button>
+        <button role="tab" data-bereich="aufgaben" aria-selected="false">Aufgaben</button>
         <button role="tab" data-bereich="kontakte" aria-selected="false">Kontakte</button>
         <button role="tab" data-bereich="crm" aria-selected="false">CRM</button>
       </div>
@@ -276,6 +277,12 @@ footer details { margin-top: 6px; }
         <button role="tab" data-tab="crm-stat">Statistik</button>
         <button role="tab" data-tab="crm-orga">Orga</button>
       </div>
+      <div class="tabs" role="tablist" id="tabs-aufgaben" hidden>
+        <button role="tab" data-tab="a-heute" aria-selected="true">Heute</button>
+        <button role="tab" data-tab="a-warten">Warte auf</button>
+        <button role="tab" data-tab="a-alle">Alle</button>
+        <button role="tab" data-tab="a-erledigt">Erledigt</button>
+      </div>
       <div class="tabs" role="tablist" id="tabs-kontakte" hidden>
         <button role="tab" data-tab="kontakte" aria-selected="true">Kontakte</button>
       </div>
@@ -291,6 +298,10 @@ footer details { margin-top: 6px; }
     <section id="g-provisionen"></section>
     <section id="g-einnahmen"></section>
     <section id="g-immobilie"></section>
+    <section id="a-heute"></section>
+    <section id="a-warten"></section>
+    <section id="a-alle"></section>
+    <section id="a-erledigt"></section>
     <section id="kontakte"></section>
     <section id="crm-board"></section>
     <section id="crm-events"></section>
@@ -300,8 +311,10 @@ footer details { margin-top: 6px; }
     <footer id="fuss"></footer>
   </div>
 </div>
-<link rel="stylesheet" href="crm.css?v=e66b6c5d89">
-<script src="app.js?v=e66b6c5d89"></script>
-<script src="crm.js?v=e66b6c5d89"></script>
+<link rel="stylesheet" href="crm.css?v=a434d18db5">
+<link rel="stylesheet" href="aufgaben.css?v=a434d18db5">
+<script src="app.js?v=a434d18db5"></script>
+<script src="crm.js?v=a434d18db5"></script>
+<script src="aufgaben.js?v=a434d18db5"></script>
 </body>
 </html>

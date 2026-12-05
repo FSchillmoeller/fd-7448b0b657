@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "e66b6c5d89";
+const APP_VERSION = "a434d18db5";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -194,7 +194,8 @@ $("#btn-faceid").onclick = async () => {
     if (NK_NEU) { await namenFreischalten(kek, id); neuFrei = true; }
     NK_NEU = null; NAMEN = {};
     await oeffnenMitDk(dk);
-    if (typeof crmNachLogin === "function") crmNachLogin(kek, id).then(() => typeof crmZeichnen === "function" && crmZeichnen());
+    if (typeof crmNachLogin === "function") crmNachLogin(kek, id).then(() => typeof crmZeichnen === "function" && crmZeichnen())
+      .then(() => typeof aufgNachLogin === "function" && aufgNachLogin());
     if (neuFrei) hinweisBanner("✅ Kundennamen freigeschaltet. Jetzt <b>finanz-zugang.json</b> aus Downloads in den Ordner <b>Eingang</b> ziehen – dann gibt es den Knopf „Namen einblenden“ auch auf deinen anderen Geräten.");
   } catch (e) {
     fehler(e.name === "NotAllowedError" ? "Abgebrochen." : e.name === "OperationError" ? "Schlüssel passt nicht." : (e.message || String(e)));
@@ -215,6 +216,7 @@ $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") mitPasswort()
 function sperren() {
   DK = null; DATEN = null; NAMEN = {};
   if (typeof crmSperren === "function") crmSperren();
+  if (typeof aufgSperren === "function") aufgSperren();
   const cm = document.getElementById("crm-modal"); if (cm) cm.hidden = true;
   const sich = document.getElementById("sicherheit"); if (sich) sich.hidden = true;
   document.querySelectorAll("section").forEach(s => s.innerHTML = "");
@@ -301,7 +303,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let bereich = "privat";
-const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-board" };
+const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-board", aufgaben: "a-heute" };
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.tab === "vermoegen" && DATEN && vAnsicht !== "uebersicht") { vAnsicht = "uebersicht"; zeichneVermoegen(DATEN); }
   if (b.dataset.tab === "immobilien" && DATEN && immoDetail != null && b.getAttribute("aria-selected") === "true") { immoDetail = null; zeichneImmobilien(DATEN); }
@@ -319,6 +321,7 @@ function bereichWechseln(neu) {
   $("#tabs-privat").hidden = neu !== "privat"; $("#tabs-geschaeft").hidden = neu !== "geschaeft"; $("#g-kopf").hidden = neu !== "geschaeft";
   $("#tabs-kontakte").hidden = true;   // nur eine Seite – keine Unter-Tabs nötig
   $("#tabs-crm").hidden = neu !== "crm";
+  $("#tabs-aufgaben").hidden = neu !== "aufgaben";
   document.querySelector(`.tabs button[data-tab="${letzterTab[neu]}"]`).click();
 }
 document.querySelectorAll(".bereiche button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.bereich));
@@ -1499,6 +1502,7 @@ function zeichnen() {
   zeichneSteuern(D);
   zeichneKontakte(D);
   if (typeof zeichneCRM === "function") zeichneCRM(D);
+  if (typeof zeichneAufgaben === "function") zeichneAufgaben(D);
 
   // ---------- Fuß
   const P = D.dokumente.pruefen;
