@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "0fff2ceb56";
+const APP_VERSION = "d709c3f328";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1420,6 +1420,33 @@ function zeichneSteuern(D) {
 
 // ------------------------------------------------------------------ Kontakte
 let kSuche = "";
+// Kundendatenbank (nur Zahlen – Namen bleiben auf dem Mac)
+let kdbSicht = "meine";
+function kundendbKarte(KD) {
+  if (!KD) return "";
+  const z = n => n == null ? "–" : Number(n).toLocaleString("de-DE"), k = KD.kpi;
+  let h = `<h2 style="margin:18px 0 8px">Kundendatenbank</h2><div class="grid kpis">`
+    + kpi("Personen gesamt", z(k.personen), `${z(k.auf_handy)} davon auf dem Handy`)
+    + kpi("Eigene Kunden", z(k["eigene Kunden"]), "")
+    + kpi("Bestand 7191", z(k["Bestand 7191"]), "")
+    + kpi("Andere Berater", z(k["andere Berater"]), "")
+    + kpi("Nur Handy", z(k["nur Handy"]), "nicht in Kundenlisten")
+    + (k.aufs_handy_gewuenscht ? kpi("Fürs Handy markiert", z(k.aufs_handy_gewuenscht), "noch nicht angelegt") : "")
+    + `</div>`;
+  const A = (KD.alter || {})[kdbSicht], R = (KD.regionen || {})[kdbSicht] || [];
+  const seg = `<span class="seg" id="seg-kdb">${[["meine", "Meine + 7191"], ["alle_kunden", "Alle Kunden"]].map(([v, l]) =>
+    `<button data-v="${v}" aria-pressed="${v === kdbSicht}">${l}</button>`).join("")}</span>`;
+  const max = A ? Math.max(1, ...Object.values(A.stufen)) : 1;
+  const balken = A ? Object.entries(A.stufen).map(([s, n]) => `<tr><td style="width:70px">${s}</td><td><div style="background:var(--s1);height:12px;border-radius:3px;width:${Math.round(n / max * 100)}%"></div></td><td class="n">${z(n)}</td></tr>`).join("") : "";
+  h += `<div class="grid two">` + card(`Alter ${seg}`, A ? `<table class="detail">${balken}</table><div class="sub" style="margin-top:6px">Ø ${A.schnitt ?? "–"} Jahre · ${z(A.n)} mit Geburtsdatum</div>` : "–")
+    + card("Wohnorte (PLZ-Gebiet)", R.length ? tabelle([["PLZ"], ["Personen", 1]], R.map(([p, n]) => [p + "…", z(n)])) : "–", kdbSicht === "meine" ? "Meine Kunden + Bestand 7191" : "Alle Kunden aus den Zentrale-Listen") + `</div>`;
+  const KO = KD.kontakt || {};
+  h += `<div class="grid two">` + card("Kunden je Berater", tabelle([["Berater"], ["Kunden", 1]], (KD.berater || []).map(([b, n]) => [esc(b), z(n)])))
+    + card("Erreichbarkeit (alle Kunden)", tabelle([["", 0], ["", 1]], [["mit Telefon", z(KO.mit_tel)], ["mit E-Mail", z(KO.mit_mail)],
+      ["DSGVO-Einwilligung", z(KO.dsgvo)], ["Kontaktstopp", z(KO.kontaktstop)]]), `${z(KO.kunden)} Kunden · Stand ${datumDe((KD.stand || "").slice(0, 10))}`) + `</div>`;
+  return h;
+}
+
 function zeichneKontakte(D) {
   const K = D.kontakte || {}, S = K.stand, L = K.aenderungen || [], KN = NM()._kontakte || {};
   const zahl = n => n == null ? "–" : Number(n).toLocaleString("de-DE");
@@ -1470,9 +1497,11 @@ function zeichneKontakte(D) {
     (L.length ? `<input class="k-such" id="k-such" type="search" placeholder="${sichtbar ? "Name, Ort, Feld suchen …" : "Feld suchen (z. B. Adresse) …"}" value="${esc(kSuche)}">` : "")
     + (zeilen || `<p class="kl">${L.length ? "Keine Treffer." : "Noch keine Änderungen. Wirf mir Kontaktdaten im Chat zu – nach deinem Häkchen landen sie hier."}</p>`),
     "Jede Änderung, die du im Chat abgehakt hast – mit vorher und nachher. Vor der ersten Änderung eines Tages wird eine Sicherung aller Kontakte angelegt.");
+  h += kundendbKarte(D.kundendb);
   $("#kontakte").innerHTML = h;
   const s = $("#k-such");
   if (s) s.oninput = e => { kSuche = e.target.value; const pos = e.target.selectionStart; zeichneKontakte(D); const n = $("#k-such"); n.focus(); n.setSelectionRange(pos, pos); };
+  document.querySelectorAll("#seg-kdb button").forEach(b => b.onclick = () => { kdbSicht = b.dataset.v; zeichneKontakte(D); });
   const bg = $("#btn-namen-g");
   if (bg) bg.onclick = async () => {
     bg.disabled = true;
