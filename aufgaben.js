@@ -302,9 +302,84 @@ function aBinden() {
   aStatus();
 }
 
+
+// ------------------------------------------------------------------ Board (verschiebbare Kacheln wie im Immobilien-CRM)
+const A_SPALTEN = [["vorschlag", "Vorschläge"], ["reagieren", "Reagieren"], ["todo", "To-do"], ["warten", "Warte auf Antwort"],
+                   ["wiedervorlage", "Wiedervorlage"], ["erledigt", "Erledigt (14 Tage)"]];
+function aKachel(a, spalte) {
+  const B = AUFG.bereiche || {}, heute = aHeute(), chips = [];
+  if (a.wichtig) chips.push(`<span class="crm-chip heiss">wichtig</span>`);
+  if (a.kontakt) chips.push(`<span class="crm-chip obj">${esc(a.kontakt)}</span>`);
+  chips.push(`<span class="crm-chip">${esc(B[a.bereich] || a.bereich || "")}</span>`);
+  if (spalte === "warten") {
+    const grenze = Number(a.nachfassen_tage || AUFG.nachfassen_tage || 21), t = a.tage_offen || 0;
+    chips.push(`<span class="crm-chip ${t >= grenze + 7 ? "rot" : t >= grenze ? "a-gelb" : ""}">seit ${t} T.</span>`);
+  } else if (a.faellig && spalte !== "erledigt") chips.push(`<span class="crm-chip ${a.faellig < heute ? "rot" : ""}">⏰ ${a.faellig === heute ? "heute" : datumDe(a.faellig)}</span>`);
+  if (a.nur_lesen) chips.push(`<span class="crm-chip">Immobilien-CRM</span>`);
+  const quelle = a.kanal === "whatsapp" || a.quelle === "WhatsApp" ? "💬 " : a.kanal === "mail" || a.quelle === "Mail" ? "✉️ " : "";
+  const zieh = a.nur_lesen ? "" : `draggable="true"`;
+  const attr = a._vid ? `data-k-vid="${esc(a._vid)}"` : a.nur_lesen ? `data-k-crm="${esc(a.id.slice(4))}"` : `data-k-aid="${esc(a.id)}"`;
+  const knoepfe = a._vid ? `<div class="a-kk"><button class="a-k a-ja" data-vid="${esc(a._vid)}">Übernehmen</button><button class="a-k" data-nein="${esc(a._vid)}">Nein</button></div>` : "";
+  return `<div class="crm-karte a-karte ${spalte === "erledigt" ? "a-zu" : ""}" ${zieh} ${attr}>
+    <div class="crm-name">${quelle}${esc(a.titel)}</div><div class="crm-chips">${chips.join("")}</div>
+    ${a._vid && a.betreff ? `<div class="crm-letzt">${esc(a.betreff)}</div>` : ""}${knoepfe}</div>`;
+}
+function zeichneABoard(d, g) {
+  const offen = Object.values(g).flat().filter(aPasst);
+  const grenze = aPlusTage(aHeute(), -14);
+  const spalten = {
+    vorschlag: aVorschlaege().map(([vid, v]) => ({ ...v, _vid: vid, id: vid })).filter(aPasst),
+    reagieren: offen.filter(a => a.art === "reagieren"), todo: offen.filter(a => a.art === "todo"),
+    warten: offen.filter(a => a.art === "warten").sort((x, y) => (y.tage_offen || 0) - (x.tage_offen || 0)),
+    wiedervorlage: offen.filter(a => a.art === "wiedervorlage"),
+    erledigt: Object.entries(d).filter(([, a]) => a.status === "erledigt" && (a.erledigt_am || "") >= grenze).map(([id, a]) => ({ id, ...a })).filter(aPasst)
+      .sort((x, y) => (y.erledigt_am || "").localeCompare(x.erledigt_am || "")),
+  };
+  const nachDatum = (x, y) => (!!y.wichtig - !!x.wichtig) || (x.faellig || "9999").localeCompare(y.faellig || "9999");
+  ["reagieren", "todo", "wiedervorlage"].forEach(k => spalten[k].sort(nachDatum));
+  $("#a-board").innerHTML = aKopf(true) + `<div class="crm-board">${A_SPALTEN.map(([k, t]) => `<div class="crm-spalte" data-a-spalte="${k}">
+      <div class="crm-sp-kopf">${t} <span class="kl">${spalten[k].length}</span>${["reagieren", "todo", "warten", "wiedervorlage"].includes(k) ? `<button class="crm-plus" data-a-neu="${k}" title="Neue Aufgabe">+</button>` : ""}</div>
+      <div class="crm-karten">${spalten[k].map(a => aKachel(a, k)).join("") || `<div class="kl a-leer-sp">${k === "vorschlag" ? "Keine offenen Vorschläge" : "–"}</div>`}</div></div>`).join("")}</div>
+    <div class="kl" style="margin-top:6px">Kacheln ziehen, um sie zu verschieben (Mac/iPad). Auf dem iPhone: Kachel antippen und die Art im Editor ändern.</div>`;
+  const root = $("#a-board");
+  root.querySelectorAll("[data-k-aid]").forEach(el => el.onclick = e => { if (!e.target.closest("button")) aEditor(el.dataset.kAid); });
+  root.querySelectorAll("[data-k-crm]").forEach(el => el.onclick = () => {
+    if (typeof CRM !== "undefined" && CRM && CRM.personen && CRM.personen[el.dataset.kCrm]) detailOeffnen(el.dataset.kCrm);
+    else hinweisBanner("Diese Wiedervorlage gehört zum Immobilien-CRM – bitte dort öffnen.");
+  });
+  root.querySelectorAll("[data-a-neu]").forEach(b => b.onclick = () => aEditor(null, b.dataset.aNeu));
+  root.querySelectorAll(".a-karte[draggable]").forEach(k => k.addEventListener("dragstart", e => {
+    e.dataTransfer.setData("text/plain", JSON.stringify({ aid: k.dataset.kAid, vid: k.dataset.kVid, von: k.closest("[data-a-spalte]").dataset.aSpalte }));
+    k.classList.add("zieht");
+  }));
+  root.querySelectorAll("[data-a-spalte]").forEach(sp => {
+    sp.addEventListener("dragover", e => { e.preventDefault(); sp.classList.add("ueber"); });
+    sp.addEventListener("dragleave", () => sp.classList.remove("ueber"));
+    sp.addEventListener("drop", e => {
+      e.preventDefault(); sp.classList.remove("ueber");
+      let x; try { x = JSON.parse(e.dataTransfer.getData("text/plain")); } catch { return; }
+      aVerschieben(x, sp.dataset.aSpalte, d);
+    });
+  });
+}
+function aVerschieben({ aid, vid, von }, nach, d) {
+  if (!nach || von === nach) return;
+  if (vid) {   // Vorschlag
+    if (nach === "erledigt") aOp("vorschlag_ablehnen", { vid });
+    else if (nach !== "vorschlag") aOp("vorschlag_annehmen", { vid, aid: "a" + [...zufall(5)].map(b => b.toString(16).padStart(2, "0")).join(""), felder: { art: nach } });
+    return;
+  }
+  if (!aid || nach === "vorschlag") return;
+  const a = d[aid] || {};
+  if (nach === "erledigt") return aOp("erledigt", { aid });
+  if (von === "erledigt") aOp("wieder_offen", { aid });
+  if (a.art === "warten" && nach === "reagieren" && von !== "erledigt") return aOp("antwort_erhalten", { aid, weiter_als: "reagieren" });
+  if (a.art !== nach) aOp("aendern", { aid, felder: { art: nach, ...(nach === "warten" && !a.gesendet_am ? { gesendet_am: aHeute() } : {}) } });
+}
+
 // ------------------------------------------------------------------ Editor
-function aEditor(aid) {
-  const d = aStand(), a = aid ? d[aid] : { art: "todo", bereich: "sonstiges" }, B = AUFG.bereiche || {}, AR = AUFG.arten || {};
+function aEditor(aid, artNeu) {
+  const d = aStand(), a = aid ? d[aid] : { art: artNeu || "todo", bereich: aBereich || "sonstiges" }, B = AUFG.bereiche || {}, AR = AUFG.arten || {};
   if (aid && !a) return;
   const sel = (k, l, opts, v) => `<label class="crm-f"><span>${l}</span><select data-f="${k}">${Object.entries(opts).map(([o, t]) => `<option value="${o}" ${o === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
   const verlauf = (a.verlauf || []).slice().reverse().map(v => `<li><span class="kl">${datumDe((v.zeit || "").slice(0, 10))}</span> ${esc(v.text)}</li>`).join("");
@@ -363,7 +438,7 @@ function aAntwort(aid) {
 
 // ------------------------------------------------------------------ Einstieg
 function aufgZeichnen() {
-  const ziele = ["a-heute", "a-warten", "a-alle", "a-erledigt"].map(id => document.getElementById(id));
+  const ziele = ["a-heute", "a-board", "a-warten", "a-alle", "a-erledigt"].map(id => document.getElementById(id));
   if (ziele.some(z => !z)) return;
   if (!AUFG) {
     const html = card("Aufgaben", `<p>Die Aufgabenliste enthält Namen und ist deshalb extra geschützt.</p><button class="crm-btn" id="a-auf">Mit Face ID öffnen</button> <span id="a-auf-f" class="kl"></span>`);
@@ -376,7 +451,7 @@ function aufgZeichnen() {
   }
   if (AUFG.leer) { AUFG = { aufgaben: {}, aus_crm: [], bereiche: {}, arten: {}, gruppen_titel: {} }; }
   const d = aStand(), g = aGruppen(d);
-  zeichneAHeute(g); zeichneAWarten(g); zeichneAAlle(g); zeichneAErledigt(d);
+  zeichneAHeute(g); zeichneABoard(d, g); zeichneAWarten(g); zeichneAAlle(g); zeichneAErledigt(d);
   aBinden();
   aZaehler(A_DRINGEND.reduce((s, k) => s + g[k].length, 0));
 }
