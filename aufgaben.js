@@ -123,7 +123,7 @@ function aStand() {
         const vs = (AUFG.vorschlaege || {})[op.vid];
         if (!vs || d[op.aid]) continue;
         d[op.aid] = { status: "offen", erstellt: z, geaendert: z, quelle: vs.quelle || "Mail", titel: vs.titel, art: vs.art, bereich: vs.bereich,
-                      kontakt: vs.kontakt, kanal: "mail", betreff: vs.betreff, verlauf: [{ zeit: z, art: "angelegt", text: "Aus Mail übernommen" }],
+                      kontakt: vs.kontakt, kanal: vs.kanal || "mail", betreff: vs.betreff, verlauf: [{ zeit: z, art: "angelegt", text: `Aus ${vs.quelle || "Mail"} übernommen` }],
                       ...(vs.art === "warten" ? { gesendet_am: (vs.datum || z).slice(0, 10) } : {}), ...(op.felder || {}) };
         continue;
       }
@@ -191,11 +191,12 @@ function aVorschlagKarte() {
       <div class="crm-chips"><span class="crm-chip">${v.art === "warten" ? "Warte auf Antwort" : "Reagieren"}</span>
         ${v.kontakt ? `<span class="crm-chip obj">${esc(v.kontakt)}</span>` : ""}<span class="crm-chip">${datumDe((v.datum || "").slice(0, 10))}</span>
         <select class="a-v-ber" data-vid="${esc(vid)}">${Object.entries(B).map(([k, t]) => `<option value="${k}" ${k === v.bereich ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
-      <div class="crm-letzt">✉️ ${esc(v.betreff || "")}</div></div>
-    <div class="a-knoepfe"><button class="a-k a-ja" data-vid="${esc(vid)}">Übernehmen</button><button class="a-k" data-nein="${esc(vid)}">Nein</button><button class="a-k" data-nie="${esc(vid)}" title="Diesen Absender nie mehr vorschlagen">Absender nie</button></div></div>`).join("");
-  return card(`Vorschläge aus Mail <span class="kl">${L.length}</span>`, `<div class="a-liste">${zeilen}</div>`
+      <div class="crm-letzt">${v.quelle === "WhatsApp" ? "💬" : "✉️"} ${esc(v.betreff || "")}</div></div>
+    <div class="a-knoepfe"><button class="a-k a-ja" data-vid="${esc(vid)}">Übernehmen</button><button class="a-k" data-nein="${esc(vid)}">Nein</button><button class="a-k" data-nie="${esc(vid)}" title="${v.quelle === "WhatsApp" ? "Diesen Chat" : "Diesen Absender"} nie mehr vorschlagen">${v.quelle === "WhatsApp" ? "Chat nie" : "Absender nie"}</button></div></div>`).join("");
+  const quellen = [...new Set(L.map(([, v]) => v.quelle || "Mail"))].join(" & ");
+  return card(`Vorschläge aus ${esc(quellen)} <span class="kl">${L.length}</span>`, `<div class="a-liste">${zeilen}</div>`
     + (L.length > zeigen.length ? `<button class="link a-v-alle">Alle ${L.length} anzeigen</button>` : ""),
-    "Von deiner lokalen KI auf dem Mac erkannt – erst mit „Übernehmen“ wird daraus eine Aufgabe. Antwortest du per Mail, verschwindet der Vorschlag von selbst.");
+    "Von deiner lokalen KI auf dem Mac erkannt – erst mit „Übernehmen“ wird daraus eine Aufgabe. Antwortest du (per Mail bzw. im Chat), verschwindet der Vorschlag von selbst.");
 }
 
 // ------------------------------------------------------------------ Darstellung
