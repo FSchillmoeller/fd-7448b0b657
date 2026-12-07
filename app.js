@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "cc199ebd1a";
+const APP_VERSION = "354ad7e831";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -182,10 +182,15 @@ async function start() {
   $("#sperre-text").textContent = NK_NEU ? "Kundennamen freischalten: einmal mit Face ID bestätigen." : "Deine Daten sind verschlüsselt. Nur du kannst sie öffnen.";
   $("#btn-faceid").hidden = false;
   if (ZUGANG.passwort) $("#btn-pw-zeigen").hidden = false;
+  faceIdOeffnen(true);   // Face ID sofort anbieten – Abbrechen führt zum Notfallpasswort
 }
 
-$("#btn-faceid").onclick = async () => {
+let faceIdLaeuft = false;
+async function faceIdOeffnen(auto = false) {
+  if (faceIdLaeuft || !ZUGANG) return;
+  faceIdLaeuft = true;
   fehler(""); $("#btn-faceid").disabled = true;
+  const t0 = Date.now();
   try {
     const { id, prf } = await passkeyPrf(ZUGANG);
     const eintrag = ZUGANG.passkeys.find(p => p.id === id) || ZUGANG.passkeys[0];
@@ -198,10 +203,18 @@ $("#btn-faceid").onclick = async () => {
       .then(() => typeof aufgNachLogin === "function" && aufgNachLogin());
     if (neuFrei) hinweisBanner("✅ Kundennamen freigeschaltet. Jetzt <b>finanz-zugang.json</b> aus Downloads in den Ordner <b>Eingang</b> ziehen – dann gibt es den Knopf „Namen einblenden“ auch auf deinen anderen Geräten.");
   } catch (e) {
-    fehler(e.name === "NotAllowedError" ? "Abgebrochen." : e.name === "OperationError" ? "Schlüssel passt nicht." : (e.message || String(e)));
-  } finally { $("#btn-faceid").disabled = false; }
-};
-$("#btn-pw-zeigen").onclick = () => { $("#pw-box").style.display = "flex"; $("#pw").focus(); };
+    if (e.name === "NotAllowedError") {
+      // Sofort abgelehnt (unter 1 s) = Safari erlaubt Face ID gerade nicht ohne Antippen → nur den Knopf zeigen.
+      // Sonst hat der Nutzer die Abfrage abgebrochen → Notfallpasswort anbieten.
+      const abgebrochen = !auto || Date.now() - t0 > 1000;
+      if (abgebrochen && ZUGANG.passwort) passwortZeigen();
+      else if (abgebrochen) fehler("Abgebrochen.");
+    } else fehler(e.name === "OperationError" ? "Schlüssel passt nicht." : (e.message || String(e)));
+  } finally { $("#btn-faceid").disabled = false; faceIdLaeuft = false; }
+}
+$("#btn-faceid").onclick = () => faceIdOeffnen(false);
+function passwortZeigen() { $("#pw-box").style.display = "flex"; $("#pw").focus(); }
+$("#btn-pw-zeigen").onclick = passwortZeigen;
 async function mitPasswort() {
   fehler("");
   try {
@@ -220,7 +233,7 @@ function sperren() {
   const cm = document.getElementById("crm-modal"); if (cm) cm.hidden = true;
   const sich = document.getElementById("sicherheit"); if (sich) sich.hidden = true;
   document.querySelectorAll("section").forEach(s => s.innerHTML = "");
-  $("#app").hidden = true; $("#sperre").hidden = false; fehler("");
+  $("#app").hidden = true; $("#sperre").hidden = false; fehler(""); $("#pw-box").style.display = "none";
 }
 $("#btn-sperren").onclick = sperren;
 $("#btn-neu").onclick = async () => { try { if (await neueVersion()) return; await oeffnenMitDk(DK); } catch (e) { fehler(e.message); } };
@@ -298,8 +311,9 @@ $("#btn-sich-pw").onclick = async () => {
 // automatisch sperren, wenn die App länger als 5 Minuten im Hintergrund war
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { versteckt = Date.now(); if (namenSichtbar()) { NAMEN = {}; if (DK) zeichnen(); } }
-  else if (DK && versteckt && Date.now() - versteckt > 5 * 60 * 1000) sperren();
+  else if (DK && versteckt && Date.now() - versteckt > 5 * 60 * 1000) { sperren(); faceIdOeffnen(true); }
   else if (DK) oeffnenMitDk(DK).catch(e => console.error(e));
+  else if (ZUGANG && !$("#sperre").hidden && $("#pw-box").style.display !== "flex") faceIdOeffnen(true);   // gesperrte App wieder im Vordergrund
 });
 
 let bereich = "privat";
