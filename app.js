@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "d36b25c6d4";
+const APP_VERSION = "c0a68c21c9";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1587,6 +1587,12 @@ function zeichneSocial(D) {
     ? `<div style="display:flex;flex-wrap:wrap">${kopf}</div>` +
       tabelle([["Monat"], ["Neu"]], monate.slice().reverse().map(([k, n]) => [monat(k), zahl(n)]))
     : leer;
+  const LP = (SM.linkedin_profil && SM.linkedin_profil.follower != null) ? SM.linkedin_profil : null;   // LinkedIn-Profil (Analyse)
+  const profilKarte = LP
+    ? card("LinkedIn – Profil (" + LP.zeitraum + ")",
+        `<div style="display:flex;flex-wrap:wrap">${kachel(zahl(LP.follower), "Follower:innen insgesamt")}${kachel(zahl(LP.profilbesucher), "Profilbesucher:innen")}${kachel(zahl(LP.in_suche), "In Suchen erschienen")}${kachel(zahl(LP.impressions), "Impressions von Beiträgen")}</div>` +
+        `<p class="kl">Stand ${LP.stand}. Zahlen aus der LinkedIn-Analyse.</p>`)
+    : "";
   const firmen = L && (L.top_firmen || []).length
     ? card("Häufigste Firmen", tabelle([["Firma"], ["Verbindungen"]], L.top_firmen.map(([f, n]) => [esc(f), zahl(n)])))
     : "";
@@ -1605,8 +1611,8 @@ function zeichneSocial(D) {
         `<p class="kl">Stand ${I.stand}.</p>`)
     : kommt("Instagram");
   $("#s-start").innerHTML = card("Social Media – alle Zahlen", `<div style="display:flex;flex-wrap:wrap">${kopf}</div>`) +
-    igKarte + fbKarte;
-  $("#s-linkedin").innerHTML = card("LinkedIn-Verbindungen", linkedin, "Persönliches Profil") + firmen;
+    profilKarte + igKarte + fbKarte;
+  $("#s-linkedin").innerHTML = profilKarte + card("LinkedIn-Verbindungen", linkedin, "Persönliches Profil") + firmen;
   $("#s-instagram").innerHTML = igKarte;
   $("#s-facebook").innerHTML = fbKarte;
 }
