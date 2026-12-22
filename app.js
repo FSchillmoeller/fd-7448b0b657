@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "9cc72e759a";
+const APP_VERSION = "d36b25c6d4";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1591,44 +1591,23 @@ function zeichneSocial(D) {
     ? card("Häufigste Firmen", tabelle([["Firma"], ["Verbindungen"]], L.top_firmen.map(([f, n]) => [esc(f), zahl(n)])))
     : "";
   const kommt = name => card(name, `<p class="kl">Noch nicht angebunden. Die Zahlen kommen, sobald der Zugang eingerichtet ist.</p>`);
+  const F = (SM.facebook && SM.facebook.follower != null) ? SM.facebook : null;    // Facebook-Seite
+  const FK = (F && F.kennzahlen_28_tage) || {};
+  const fbKarte = F
+    ? card("Facebook – " + esc(F.konto),
+        `<div style="display:flex;flex-wrap:wrap">${kachel(zahl(F.follower), "Follower")}${kachel(zahl(FK.page_total_media_view_unique), "Eindeutige Aufrufe (28 Tage)")}${kachel(zahl(FK.page_post_engagements), "Interaktionen (28 Tage)")}</div>` +
+        `<p class="kl">Stand ${F.stand}. Persönliche Facebook-Beiträge werden nicht angezeigt.</p>`)
+    : kommt("Facebook");
   const igKarte = I
     ? card("Instagram – " + esc(I.konto),
         `<div style="display:flex;flex-wrap:wrap">${kachel(zahl(I.follower), "Follower")}${kachel(zahl(I.folge_ich), "Abonnements")}${kachel(zahl(I.beitraege), "Beiträge")}</div>` +
-        `<p class="kl">Stand ${I.stand}. Reichweite und Klicks sind über diese Verbindung nicht verfügbar.</p>`)
+        `${I.kennzahlen_28_tage ? `<div style="display:flex;flex-wrap:wrap">${kachel(zahl(I.kennzahlen_28_tage.reach), "Reichweite (28 Tage)")}${kachel(zahl(I.kennzahlen_28_tage.profile_views), "Profilaufrufe (28 Tage)")}${kachel(zahl(I.kennzahlen_28_tage.website_clicks), "Website-Klicks (28 Tage)")}</div>` : ""}` +
+        `<p class="kl">Stand ${I.stand}.</p>`)
     : kommt("Instagram");
   $("#s-start").innerHTML = card("Social Media – alle Zahlen", `<div style="display:flex;flex-wrap:wrap">${kopf}</div>`) +
-    igKarte + kommt("Facebook");
+    igKarte + fbKarte;
   $("#s-linkedin").innerHTML = card("LinkedIn-Verbindungen", linkedin, "Persönliches Profil") + firmen;
   $("#s-instagram").innerHTML = igKarte;
-  $("#s-facebook").innerHTML = kommt("Facebook");
+  $("#s-facebook").innerHTML = fbKarte;
 }
-function zeichneSocial(D) {
-  const L = (D.social && D.social.gesamt != null) ? D.social : null;   // LinkedIn-Verbindungen (nur Zahlen)
-  const zahl = v => v == null ? "–" : new Intl.NumberFormat("de-DE").format(v);
-  const monat = k => { const [j, m] = k.split("-"); return m + "." + j; };
-  const monate = L ? Object.entries(L.monate || {}) : [];
-  const jahr = String(new Date().getFullYear());
-  const diesesJahr = monate.filter(([k]) => k.startsWith(jahr)).reduce((s, [, n]) => s + n, 0);
-  const letzter = monate.length ? monate[monate.length - 1] : null;
-  const kopf = [
-    [zahl(L && L.gesamt), "Verbindungen gesamt"],
-    [zahl(diesesJahr), "neu in " + jahr],
-    [letzter ? zahl(letzter[1]) : "–", letzter ? "neu im " + monat(letzter[0]) : "neu im letzten Monat"],
-  ].map(([w, l]) => `<div style="margin:0 18px 10px 0"><b style="font-size:1.4em">${w}</b><div class="sub">${l}</div></div>`).join("");
-  const leer = `<p class="kl">Noch keine Daten. Sobald der LinkedIn-Export eingespielt ist, erscheinen die Zahlen hier.</p>`;
-  const linkedin = L
-    ? `<div style="display:flex;flex-wrap:wrap">${kopf}</div>` +
-      tabelle([["Monat"], ["Neu"]], monate.slice().reverse().map(([k, n]) => [monat(k), zahl(n)]))
-    : leer;
-  const firmen = L && (L.top_firmen || []).length
-    ? card("Häufigste Firmen", tabelle([["Firma"], ["Verbindungen"]], L.top_firmen.map(([f, n]) => [esc(f), zahl(n)])))
-    : "";
-  const kommt = name => card(name, `<p class="kl">Noch nicht angebunden. Die Zahlen kommen, sobald der Zugang eingerichtet ist.</p>`);
-  $("#s-start").innerHTML = card("Social Media – alle Zahlen", `<div style="display:flex;flex-wrap:wrap">${kopf}</div>`) +
-    kommt("Instagram") + kommt("Facebook");
-  $("#s-linkedin").innerHTML = card("LinkedIn-Verbindungen", linkedin, "Persönliches Profil") + firmen;
-  $("#s-instagram").innerHTML = kommt("Instagram");
-  $("#s-facebook").innerHTML = kommt("Facebook");
-}
-
 start();
