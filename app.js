@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "5a40682f39";
+const APP_VERSION = "9cc72e759a";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1566,6 +1566,42 @@ let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTime
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => DATEN && zeichnen());
 
 // ------------------------------------------------------------------ Social Media
+function zeichneSocial(D) {
+  const SM = D.social || {};
+  const L = (SM.linkedin && SM.linkedin.gesamt != null) ? SM.linkedin : null;     // LinkedIn-Verbindungen
+  const I = (SM.instagram && SM.instagram.follower != null) ? SM.instagram : null; // Instagram-Konto
+  const zahl = v => v == null ? "–" : new Intl.NumberFormat("de-DE").format(v);
+  const monat = k => { const [j, m] = k.split("-"); return m + "." + j; };
+  const kachel = (w, l) => `<div style="margin:0 18px 10px 0"><b style="font-size:1.4em">${w}</b><div class="sub">${l}</div></div>`;
+  const monate = L ? Object.entries(L.monate || {}) : [];
+  const jahr = String(new Date().getFullYear());
+  const diesesJahr = monate.filter(([k]) => k.startsWith(jahr)).reduce((s, [, n]) => s + n, 0);
+  const letzter = monate.length ? monate[monate.length - 1] : null;
+  const kopf = [
+    [zahl(L && L.gesamt), "Verbindungen gesamt"],
+    [zahl(diesesJahr), "neu in " + jahr],
+    [letzter ? zahl(letzter[1]) : "–", letzter ? "neu im " + monat(letzter[0]) : "neu im letzten Monat"],
+  ].map(([w, l]) => kachel(w, l)).join("");
+  const leer = `<p class="kl">Noch keine Daten. Sobald der LinkedIn-Export eingespielt ist, erscheinen die Zahlen hier.</p>`;
+  const linkedin = L
+    ? `<div style="display:flex;flex-wrap:wrap">${kopf}</div>` +
+      tabelle([["Monat"], ["Neu"]], monate.slice().reverse().map(([k, n]) => [monat(k), zahl(n)]))
+    : leer;
+  const firmen = L && (L.top_firmen || []).length
+    ? card("Häufigste Firmen", tabelle([["Firma"], ["Verbindungen"]], L.top_firmen.map(([f, n]) => [esc(f), zahl(n)])))
+    : "";
+  const kommt = name => card(name, `<p class="kl">Noch nicht angebunden. Die Zahlen kommen, sobald der Zugang eingerichtet ist.</p>`);
+  const igKarte = I
+    ? card("Instagram – " + esc(I.konto),
+        `<div style="display:flex;flex-wrap:wrap">${kachel(zahl(I.follower), "Follower")}${kachel(zahl(I.folge_ich), "Abonnements")}${kachel(zahl(I.beitraege), "Beiträge")}</div>` +
+        `<p class="kl">Stand ${I.stand}. Reichweite und Klicks sind über diese Verbindung nicht verfügbar.</p>`)
+    : kommt("Instagram");
+  $("#s-start").innerHTML = card("Social Media – alle Zahlen", `<div style="display:flex;flex-wrap:wrap">${kopf}</div>`) +
+    igKarte + kommt("Facebook");
+  $("#s-linkedin").innerHTML = card("LinkedIn-Verbindungen", linkedin, "Persönliches Profil") + firmen;
+  $("#s-instagram").innerHTML = igKarte;
+  $("#s-facebook").innerHTML = kommt("Facebook");
+}
 function zeichneSocial(D) {
   const L = (D.social && D.social.gesamt != null) ? D.social : null;   // LinkedIn-Verbindungen (nur Zahlen)
   const zahl = v => v == null ? "–" : new Intl.NumberFormat("de-DE").format(v);
