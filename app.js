@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "354ad7e831";
+const APP_VERSION = "5a40682f39";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -317,7 +317,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let bereich = "privat";
-const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-board", aufgaben: "a-heute" };
+const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-board", aufgaben: "a-heute", social: "s-start" };
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.tab === "vermoegen" && DATEN && vAnsicht !== "uebersicht") { vAnsicht = "uebersicht"; zeichneVermoegen(DATEN); }
   if (b.dataset.tab === "immobilien" && DATEN && immoDetail != null && b.getAttribute("aria-selected") === "true") { immoDetail = null; zeichneImmobilien(DATEN); }
@@ -336,6 +336,7 @@ function bereichWechseln(neu) {
   $("#tabs-kontakte").hidden = neu !== "kontakte";
   $("#tabs-crm").hidden = neu !== "crm";
   $("#tabs-aufgaben").hidden = neu !== "aufgaben";
+  $("#tabs-social").hidden = neu !== "social";
   document.querySelector(`.tabs button[data-tab="${letzterTab[neu]}"]`).click();
 }
 document.querySelectorAll(".bereiche button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.bereich));
@@ -1551,6 +1552,7 @@ function zeichnen() {
   zeichneImmobilien(D);
   zeichneSteuern(D);
   zeichneKontakte(D);
+  zeichneSocial(D);
   if (typeof zeichneCRM === "function") zeichneCRM(D);
   if (typeof zeichneAufgaben === "function") zeichneAufgaben(D);
 
@@ -1562,5 +1564,35 @@ function zeichnen() {
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => requestAnimationFrame(diagrammeZeichnen)));
 let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => DATEN && diagrammeZeichnen(), 150); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => DATEN && zeichnen());
+
+// ------------------------------------------------------------------ Social Media
+function zeichneSocial(D) {
+  const L = (D.social && D.social.gesamt != null) ? D.social : null;   // LinkedIn-Verbindungen (nur Zahlen)
+  const zahl = v => v == null ? "–" : new Intl.NumberFormat("de-DE").format(v);
+  const monat = k => { const [j, m] = k.split("-"); return m + "." + j; };
+  const monate = L ? Object.entries(L.monate || {}) : [];
+  const jahr = String(new Date().getFullYear());
+  const diesesJahr = monate.filter(([k]) => k.startsWith(jahr)).reduce((s, [, n]) => s + n, 0);
+  const letzter = monate.length ? monate[monate.length - 1] : null;
+  const kopf = [
+    [zahl(L && L.gesamt), "Verbindungen gesamt"],
+    [zahl(diesesJahr), "neu in " + jahr],
+    [letzter ? zahl(letzter[1]) : "–", letzter ? "neu im " + monat(letzter[0]) : "neu im letzten Monat"],
+  ].map(([w, l]) => `<div style="margin:0 18px 10px 0"><b style="font-size:1.4em">${w}</b><div class="sub">${l}</div></div>`).join("");
+  const leer = `<p class="kl">Noch keine Daten. Sobald der LinkedIn-Export eingespielt ist, erscheinen die Zahlen hier.</p>`;
+  const linkedin = L
+    ? `<div style="display:flex;flex-wrap:wrap">${kopf}</div>` +
+      tabelle([["Monat"], ["Neu"]], monate.slice().reverse().map(([k, n]) => [monat(k), zahl(n)]))
+    : leer;
+  const firmen = L && (L.top_firmen || []).length
+    ? card("Häufigste Firmen", tabelle([["Firma"], ["Verbindungen"]], L.top_firmen.map(([f, n]) => [esc(f), zahl(n)])))
+    : "";
+  const kommt = name => card(name, `<p class="kl">Noch nicht angebunden. Die Zahlen kommen, sobald der Zugang eingerichtet ist.</p>`);
+  $("#s-start").innerHTML = card("Social Media – alle Zahlen", `<div style="display:flex;flex-wrap:wrap">${kopf}</div>`) +
+    kommt("Instagram") + kommt("Facebook");
+  $("#s-linkedin").innerHTML = card("LinkedIn-Verbindungen", linkedin, "Persönliches Profil") + firmen;
+  $("#s-instagram").innerHTML = kommt("Instagram");
+  $("#s-facebook").innerHTML = kommt("Facebook");
+}
 
 start();
