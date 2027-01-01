@@ -164,15 +164,17 @@ async function laden(name) {
 }
 function fehler(t) { $("#fehler").textContent = t || ""; }
 
+let startGezeigt = false;
 async function oeffnenMitDk(dk) {
   DK = dk;
   DATEN = await datenEntschluesseln(DK, await laden("data.enc"));
   $("#sperre").hidden = true; $("#app").hidden = false;
+  if (!startGezeigt) { startGezeigt = true; bereichWechseln("crm"); }   // beim Öffnen zuerst das CRM, nach einer Sperre die letzte Seite
   zeichnen();
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "c24f854449";
+const APP_VERSION = "8286329d1c";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
