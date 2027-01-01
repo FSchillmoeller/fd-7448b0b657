@@ -61,19 +61,17 @@ function imBoard(d) {
 }
 function imKarte(d, pid, p) {
   const c = [], V = imVerkaeufe(d, pid), n = imWohnungen(V), preis = V.reduce((s, v) => s + (v.kaufpreis || 0), 0);
-  const obj = [...new Set([...V.map(v => v.objekt), ...(p.objekte || [])].filter(Boolean))], ev = (p.verlauf || []).filter(v => v.art === "veranstaltung").length, l = (p.verlauf || []).slice(-1)[0];
+  const obj = [...new Set([...V.map(v => v.objekt), ...(p.objekte || [])].filter(Boolean))], ev = (p.verlauf || []).filter(v => v.art === "veranstaltung").length, l = (p.verlauf || []).slice(-1)[0], re = (p.verlauf || []).filter(v => v.art === "reaktion").slice(-2);   // woher: Like/Kommentar als ganzer Satz
   if ((p.merkmale || []).includes("Branche")) c.push(`<span class="bd-chip">Kollege / Branche</span>`);   // kein Interessent
   if (p.heiss) c.push(`<span class="bd-chip gold">Heiß</span>`);
   if (V.length) c.push(`<span class="bd-chip an">${n ? `${zahl(n)} Wohnung${n === 1 ? "" : "en"}` : "Stellplatz"}${preis ? " · " + tsd(preis) : ""}</span>`);
   obj.forEach(o => c.push(`<span class="bd-chip">${esc(o)}</span>`));
   if (p.einwertung) c.push(`<span class="bd-chip">Einwertung ${tsd(p.einwertung)}</span>`);
   if (ev) c.push(`<span class="bd-chip">${ev} Veranstaltung${ev === 1 ? "" : "en"}</span>`);
-  const re = (p.verlauf || []).filter(v => v.art === "reaktion");   // Likes/Kommentare auf Beiträge (crm.py, Op „reaktion“)
-  if (re.length) c.push(`<span class="bd-chip gold">${esc(re[re.length - 1].text.split(" zu „")[0])}${re.length > 1 ? ` · ${re.length} Reaktionen` : ""}</span>`);
   if (p.wiedervorlage && !["gekauft", "abgesagt"].includes(p.phase)) c.push(`<span class="bd-chip ${p.wiedervorlage <= heute() ? "rot" : ""}">ab ${datumDe(p.wiedervorlage)}</span>`);
   return `<div class="bd-karte" data-kid="${esc(pid)}" tabindex="0" role="button"><div class="bd-name">${esc(p.name)}</div>
     ${p.berater && p.berater !== CRM.ich ? `<div class="bd-komm">${esc(p.berater)}${p.closer ? ` · Closer: ${esc(p.closer)}` : ""}</div>` : ""}${p.naechster_schritt ? `<div class="bd-thema">→ ${esc(p.naechster_schritt)}</div>` : ""}
-    ${l ? `<div class="bd-komm">${datumDe(l.datum)} · ${esc(String(l.text || "").slice(0, 70))}</div>` : ""}<div class="bd-chips">${c.join("")}</div></div>`;
+    ${re.map(v => `<div class="bd-komm">${datumDe(v.datum)} · ${esc(v.text)}</div>`).join("")}${l && l.art !== "reaktion" ? `<div class="bd-komm">${datumDe(l.datum)} · ${esc(String(l.text || "").slice(0, 70))}</div>` : ""}<div class="bd-chips">${c.join("")}</div></div>`;
 }
 function imBoardBinden(ziel, d, links, hoch) {
   $(".bd-spalten", ziel).scrollLeft = links;
