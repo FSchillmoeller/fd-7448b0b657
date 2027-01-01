@@ -1,12 +1,14 @@
 "use strict";
-/* Beratungs-Board – Trello-artig, unter CRM › Aufgaben. Das alte Aufgaben-Board (aufgaben.js) bleibt davon unberührt.
+/* Boards – Trello-artig, unter CRM › Aufgaben (Beratung), Immobilien und Finanzierung. Das alte Aufgaben-Board (aufgaben.js) bleibt davon unberührt.
    Daten: board.enc (mit dem Namensschlüssel verschlüsselt, Kontext "finanz-board v1", nur auf deinen Geräten lesbar).
    Änderungen: sofort hier sichtbar, verschlüsselt in denselben privaten Briefkasten wie das Immobilien-CRM
    (Ops mit modul "board"); ohne Briefkasten „Als Datei senden“ (iCloud › 000_Finanzen Eingang). */
 
 let BD = null, BD_GELADEN = 0, BD_OFFEN = [], BD_FREMD = [], BD_FEHLER = "";
-let bdSuche = "", bdZug = null, bdKlickSperre = 0, bdNachholen = false;
-const bdAAD = enc.encode("finanz-board v1"), BD_ID = "beratung";
+let bdSuche = {}, bdZug = null, bdKlickSperre = 0, bdNachholen = false;
+const bdAAD = enc.encode("finanz-board v1");
+const BD_ORTE = { beratung: "crm-aufgaben", immobilien: "crm-immobilien", finanzierung: "crm-finanzierung" };   // Board → Reiter
+const bdOrt = b => $("#" + BD_ORTE[b]);
 
 // ------------------------------------------------------------------ Laden & Speichern
 async function bdNachLogin() { if (CRM_NK) await bdNeuLaden(); bdZeichnen(); }
@@ -25,7 +27,7 @@ async function bdNeuLaden() {
   await bdFremdeLaden();
   bdSenden();
 }
-function bdSperren() { BD = null; BD_OFFEN = []; BD_FREMD = []; BD_FEHLER = ""; BD_GELADEN = 0; bdSuche = ""; bdZugEnde(); }
+function bdSperren() { BD = null; BD_KUNDEN = null; bdVorschlagZu(); BD_OFFEN = []; BD_FREMD = []; BD_FEHLER = ""; BD_GELADEN = 0; bdSuche = {}; bdZugEnde(); }
 async function bdOffenSpeichern() {
   if (!CRM_NK) return;
   try { localStorage.setItem("board-offen", JSON.stringify(await crmVerschluesseln(BD_OFFEN))); } catch (e) { console.error(e); }
@@ -88,9 +90,8 @@ async function bdAlsDatei() {
   a.click();
   hinweisBanner("Datei <b>finanzboard-….json</b> in iCloud Drive › <b>000_Finanzen Eingang</b> sichern (oder auf dem Mac in den Eingang ziehen).");
 }
-function bdStatus() {
-  const el = $("#crm-aufgaben .bd-status");
-  if (!el) return;
+function bdStatus() { document.querySelectorAll(".bd-status").forEach(bdStatusIn); }
+function bdStatusIn(el) {
   const n = BD_OFFEN.length, ungesendet = BD_OFFEN.some(o => !o._gesendet), t = `${n} Änderung${n === 1 ? "" : "en"}`;
   el.innerHTML = !n ? "" : bdGh() ? `${t} ${ungesendet ? "noch nicht gesendet" : "unterwegs zum Mac"}. Auf diesem Gerät sind sie schon gespeichert.`
     : `${t} nur auf diesem Gerät. <button class="bd-leise bd-datei">Als Datei senden</button>`;
@@ -110,9 +111,9 @@ function bdOp(art, daten) {
   bdOffenSpeichern().then(bdSenden);
   bdZeichnen();
 }
-const bdAlleSpalten = () => BD.boards[BD_ID].spalten;
-const bdTitel = s => (bdAlleSpalten().find(x => x[0] === s) || [s, s])[1];
-function bdStand() {
+const bdAlleSpalten = b => (BD.boards[b] || { spalten: [] }).spalten;
+const bdTitel = (b, s) => (bdAlleSpalten(b).find(x => x[0] === s) || [s, s])[1];
+function bdStand(board) {   // alle Karten eines Boards
   const d = JSON.parse(JSON.stringify(BD.karten || {}));
   const setze = (k, f) => { for (const [n, v] of Object.entries(f || {})) { if (v === "" || v == null || v === false) delete k[n]; else k[n] = v; } };
   for (const op of [...BD_FREMD, ...BD_OFFEN].sort((x, y) => (x.zeit || "").localeCompare(y.zeit || ""))) {
@@ -121,19 +122,19 @@ function bdStand() {
     if (op.art === "neu") {
       if (k) continue;
       k = d[op.kid] = { board: op.board, spalte: op.spalte, pos: op.pos, erstellt: zeit };
-      setze(k, op.felder); log(`Angelegt in „${bdTitel(op.spalte)}“`);
+      setze(k, op.felder); log(`Angelegt in „${bdTitel(op.board, op.spalte)}“`);
       continue;
     }
     if (!k) continue;
     if (op.art === "aendern") setze(k, op.felder);
     else if (op.art === "verschieben") {
-      if (op.spalte !== k.spalte) { log(`${bdTitel(k.spalte)} → ${bdTitel(op.spalte)}`); if (k.spalte === "spaeter") delete k.wieder_am; }
+      if (op.spalte !== k.spalte) { log(`${bdTitel(k.board, k.spalte)} → ${bdTitel(k.board, op.spalte)}`); if (k.spalte === "spaeter") delete k.wieder_am; }
       k.spalte = op.spalte; k.pos = op.pos; setze(k, op.felder);
     } else if (op.art === "notiz") log(op.text);
     else if (op.art === "archivieren") { k.archiviert = true; log("Archiviert"); }
     else if (op.art === "zurueckholen") { delete k.archiviert; log("Aus dem Archiv geholt"); }
   }
-  return Object.entries(d).map(([id, k]) => ({ id, ...k })).filter(k => k.board === BD_ID);
+  return Object.entries(d).map(([id, k]) => ({ id, ...k })).filter(k => k.board === board);
 }
 const bdSortiert = (L, s) => L.filter(k => k.spalte === s && !k.archiviert).sort((x, y) =>
   (s === "spaeter" ? (x.wieder_am || "9999").localeCompare(y.wieder_am || "9999") : 0) || (x.pos || 0) - (y.pos || 0) || (x.erstellt || "").localeCompare(y.erstellt || ""));
@@ -142,7 +143,7 @@ function bdFaellig(k) {
   const h = bdHeute();
   return (k.spalte === "spaeter" && k.wieder_am && k.wieder_am <= h) || (k.spalte === "nachbetreuung" && k.service_am && k.service_am <= h);
 }
-const bdPasst = k => { const q = bdSuche.trim().toLowerCase(); return !q || [k.name, k.kundennr, k.thema, k.kommentar].join(" ").toLowerCase().includes(q); };
+const bdPasst = k => { const q = (bdSuche[k.board] || "").trim().toLowerCase(); return !q || [k.name, k.kundennr, k.thema, k.kommentar].join(" ").toLowerCase().includes(q); };
 
 // ------------------------------------------------------------------ Darstellung
 function bdKarte(k) {
@@ -167,12 +168,17 @@ function bdSpalte([s, titel, platz], L) {
     <div class="bd-karten">${sicht.map(bdKarte).join("") || `<div class="bd-leer">${K.length ? "Kein Treffer" : platz === "oben" ? "Noch keine Karten" : "Karte hierher ziehen"}</div>`}</div></div>`;
 }
 function bdZeichnen() {
-  const ziel = $("#crm-aufgaben");
-  if (!ziel) return;
   if (bdZug) { bdNachholen = true; return; }   // nicht mitten im Ziehen oder Antippen neu zeichnen
   bdNachholen = false;
+  for (const b of Object.keys(BD_ORTE)) bdBoardZeichnen(b);
+  bdStatus();
+}
+function bdBoardZeichnen(board) {
+  const ziel = bdOrt(board);
+  if (!ziel) return;
+  if (BD && !BD.boards[board]) { ziel.innerHTML = card("Board", "<p>Dieses Board ist gleich da. Bitte in ein paar Minuten auf „Aktualisieren“ tippen.</p>"); return; }
   if (!BD) {
-    ziel.innerHTML = card("Beratungs-Board", BD_FEHLER ? `<p>${esc(BD_FEHLER)}</p><button class="crm-btn bd-auf">Erneut versuchen</button>`
+    ziel.innerHTML = card({ beratung: "Beratungs-Board", immobilien: "Immobilien-Board", finanzierung: "Finanzierungs-Board" }[board], BD_FEHLER ? `<p>${esc(BD_FEHLER)}</p><button class="crm-btn bd-auf">Erneut versuchen</button>`
       : `<p>Das Board enthält Namen und ist deshalb extra geschützt.</p><button class="crm-btn bd-auf">Mit Face ID öffnen</button> <span class="kl bd-auf-f"></span>`);
     $(".bd-auf", ziel).onclick = async () => {
       try { if (!CRM_NK) { await crmEntsperren(); crmZeichnen(); } await bdNeuLaden(); bdZeichnen(); }
@@ -180,35 +186,34 @@ function bdZeichnen() {
     };
     return;
   }
-  const L = bdStand(), S = bdAlleSpalten(), aktiv = L.filter(k => !k.archiviert), faellig = aktiv.filter(bdFaellig).length, archiv = L.filter(k => k.archiviert);
+  const L = bdStand(board), S = bdAlleSpalten(board), suche = bdSuche[board] || "", aktiv = L.filter(k => !k.archiviert), faellig = aktiv.filter(bdFaellig).length, archiv = L.filter(k => k.archiviert);
   const links = ($(".bd-spalten", ziel) || {}).scrollLeft || 0, archivOffen = !!$(".bd-archiv[open]", ziel);
-  ziel.innerHTML = `<div class="bd"><div class="bd-kopf"><h2>${esc(BD.boards[BD_ID].titel)}</h2>
+  ziel.innerHTML = `<div class="bd"><div class="bd-kopf"><h2>${esc(BD.boards[board].titel)}</h2>
       <span class="bd-info">${aktiv.length} Karte${aktiv.length === 1 ? "" : "n"}${faellig ? ` · <b>${faellig} fällig</b>` : ""}</span>
-      <input type="search" class="bd-such" placeholder="Karte suchen" aria-label="Karte suchen" value="${esc(bdSuche)}">
-      <button class="bd-neu" data-bd-neu="ansprechen">Neue Karte</button></div>
+      <input type="search" class="bd-such" placeholder="Karte suchen" aria-label="Karte suchen" value="${esc(suche)}">
+      <button class="bd-neu" data-bd-neu="${S[0][0]}">Neue Karte</button></div>
     <div class="bd-spalten">${S.filter(s => s[2] === "oben").map(s => bdSpalte(s, L)).join("")}</div>
     <div class="bd-unten">${S.filter(s => s[2] === "unten").map(s => bdSpalte(s, L)).join("")}</div>
     ${archiv.length ? `<details class="bd-archiv" ${archivOffen ? "open" : ""}><summary>Archiv (${archiv.length})</summary><ul>${archiv.map(k => `<li>${esc(k.name)} <button class="bd-leise" data-bd-zurueck="${esc(k.id)}">Zurückholen</button></li>`).join("")}</ul></details>` : ""}
     <div class="bd-status" role="status"></div>
-    <div class="bd-hinweis">Karte ziehen zum Verschieben, auf dem iPhone vorher kurz gedrückt halten. Antippen öffnet die Karte. <button class="bd-leise bd-alt">Zum bisherigen Aufgaben-Board</button></div></div>`;
+    <div class="bd-hinweis">Karte ziehen zum Verschieben, auf dem iPhone vorher kurz gedrückt halten. Antippen öffnet die Karte.${board === "beratung" ? ` <button class="bd-leise bd-alt">Zum bisherigen Aufgaben-Board</button>` : ""}</div></div>`;
   $(".bd-spalten", ziel).scrollLeft = links;
   const karte = el => L.find(k => k.id === el.closest("[data-kid]").dataset.kid);
-  ziel.querySelectorAll("[data-bd-neu]").forEach(b => b.onclick = () => bdEditor(null, b.dataset.bdNeu));
+  ziel.querySelectorAll("[data-bd-neu]").forEach(b => b.onclick = () => bdEditor(board, null, b.dataset.bdNeu));
   ziel.querySelectorAll("[data-bd-zurueck]").forEach(b => b.onclick = () => bdOp("zurueckholen", { kid: b.dataset.bdZurueck }));
   ziel.querySelectorAll("[data-bd-bewertung]").forEach(b => b.onclick = () => { const k = karte(b); bdOp("aendern", { kid: k.id, felder: { bewertung: { "": "angefragt", angefragt: "erhalten", erhalten: null }[k.bewertung || ""] } }); });
   ziel.querySelectorAll("[data-bd-empfehlung]").forEach(b => b.onclick = () => { const k = karte(b); bdOp("aendern", { kid: k.id, felder: { empfehlung: k.empfehlung ? null : true } }); });
-  $(".bd-alt", ziel).onclick = () => { bereichWechseln("aufgaben"); $('.tabs button[data-tab="a-board"]').click(); };
+  if (board === "beratung") $(".bd-alt", ziel).onclick = () => { bereichWechseln("aufgaben"); $('.tabs button[data-tab="a-board"]').click(); };
   $(".bd-such", ziel).oninput = e => {
-    bdSuche = e.target.value; const pos = e.target.selectionStart; bdZeichnen();
+    bdSuche[board] = e.target.value; const pos = e.target.selectionStart; bdZeichnen();
     const n = $(".bd-such", ziel); n.focus(); n.setSelectionRange(pos, pos);
   };
   ziel.querySelectorAll(".bd-karte").forEach(el => {
-    el.onclick = e => { if (!e.target.closest("button") && Date.now() > bdKlickSperre) bdEditor(el.dataset.kid); };
-    el.onkeydown = e => { if (e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); bdEditor(el.dataset.kid); } };
+    el.onclick = e => { if (!e.target.closest("button") && Date.now() > bdKlickSperre) bdEditor(board, el.dataset.kid); };
+    el.onkeydown = e => { if (e.target === el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); bdEditor(board, el.dataset.kid); } };
     el.onpointerdown = e => bdZugStart(e, el);
     el.oncontextmenu = e => { if (bdZug) e.preventDefault(); };
   });
-  bdStatus();
 }
 
 // ------------------------------------------------------------------ Ziehen (Maus sofort, Finger nach kurzem Halten)
@@ -249,7 +254,7 @@ function bdZugBewegen() {
 function bdZugRollen() {   // am Rand weiterrollen
   const z = bdZug;
   if (!z || !z.aktiv) return;
-  const sp = $("#crm-aufgaben .bd-spalten"), r = sp.getBoundingClientRect(), rand = 50;
+  const sp = $(".bd-spalten", z.geist.parentNode), r = sp.getBoundingClientRect(), rand = 50;
   const links = sp.scrollLeft, oben = window.scrollY;
   if (z.y < r.bottom) { if (z.x < r.left + rand) sp.scrollLeft -= 12; else if (z.x > r.right - rand) sp.scrollLeft += 12; }
   if (z.y < rand) window.scrollBy(0, -10); else if (z.y > innerHeight - 24) window.scrollBy(0, 10);
@@ -283,15 +288,16 @@ document.addEventListener("pointerup", e => {
   if (!z.ziel) { bdZugEnde(); return bdZeichnen(); }
   const nachbar = (el, r) => { do el = el[r]; while (el && !el.matches(".bd-karte:not(.weg)")); return el ? el.dataset.kid : null; };
   const kid = z.el.dataset.kid, ziel = z.ziel, vor = nachbar(z.platz, "previousElementSibling"), nach = nachbar(z.platz, "nextElementSibling");
+  const board = Object.keys(BD_ORTE).find(b => bdOrt(b).contains(z.el));
   bdZugEnde();
-  bdAblegen(kid, ziel, vor, nach);
+  bdAblegen(board, kid, ziel, vor, nach);
 });
 document.addEventListener("pointercancel", e => { if (bdZug && e.pointerId === bdZug.id) { bdZugEnde(); bdZeichnen(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && bdZug) { bdZugEnde(); bdZeichnen(); } });
 document.addEventListener("touchmove", e => { if (bdZug && bdZug.aktiv) e.preventDefault(); }, { passive: false });
 
-function bdAblegen(kid, spalte, vorId, nachId) {
-  const L = bdStand(), k = L.find(x => x.id === kid), pos = id => { const x = L.find(y => y.id === id); return x ? x.pos || 0 : null; };
+function bdAblegen(board, kid, spalte, vorId, nachId) {
+  const L = bdStand(board), k = L.find(x => x.id === kid), pos = id => { const x = L.find(y => y.id === id); return x ? x.pos || 0 : null; };
   if (!k) return bdZeichnen();
   const a = pos(vorId), b = pos(nachId);
   const neu = a == null && b == null ? 0 : a == null ? b - 1 : b == null ? a + 1 : (a + b) / 2;
@@ -316,18 +322,75 @@ function bdWann(k, pos) {   // „Später wieder ansprechen“: Datum abfragen; 
   };
 }
 
+// ------------------------------------------------------------------ Kundenvorschläge beim Tippen des Namens
+// Die Namen kommen aus namen.enc (nur mit dem Namensschlüssel lesbar) und bleiben nur im Speicher: Beim Sperren und
+// sobald die App in den Hintergrund geht, sind sie wieder weg – wie bei „Namen einblenden“.
+let BD_KUNDEN = null;   // [{ nr, name, such }]
+const bdNorm = t => String(t || "").toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+async function bdKundenLaden() {
+  if (BD_KUNDEN || !CRM_NK) return;
+  const n = await namenEntschluesseln(CRM_NK, await laden("namen.enc"));
+  if (!CRM_NK || document.hidden) return;   // inzwischen gesperrt oder im Hintergrund
+  BD_KUNDEN = Object.entries(n).filter(([nr, name]) => /^K\d{5}$/.test(nr) && typeof name === "string")
+    .map(([nr, name]) => ({ nr, name, such: " " + bdNorm(name) }));
+}
+function bdKundenSuche(text) {   // jedes getippte Wort muss ein Wortanfang im Namen sein, Reihenfolge egal
+  const w = bdNorm(text).split(" ").filter(Boolean);
+  if (!BD_KUNDEN || w.join("").length < 2) return [];
+  return BD_KUNDEN.filter(k => w.every(x => k.such.includes(" " + x))).sort((a, b) => a.name.localeCompare(b.name, "de") || a.nr.localeCompare(b.nr));
+}
+function bdVorschlagZu() { document.querySelectorAll(".bd-vor").forEach(x => { x.hidden = true; x.innerHTML = ""; }); document.querySelectorAll(".bd-wer").forEach(x => x.textContent = ""); }
+document.addEventListener("visibilitychange", () => { if (document.hidden) { BD_KUNDEN = null; bdVorschlagZu(); } });
+function bdVorschlaege(m) {
+  const name = $('[data-f="name"]', m), nr = $('[data-f="kundennr"]', m), box = $(".bd-vor", m), wer = $(".bd-wer", m);
+  let gewaehlt = "", lauf = 0;   // gewaehlt: Nummer, die gerade über einen Vorschlag kam
+  const werZeigen = () => {
+    const v = nr.value.trim().toUpperCase(), k = v && BD_KUNDEN && BD_KUNDEN.find(x => x.nr === v);
+    wer.textContent = k ? "✓ " + k.name : v && BD_KUNDEN ? "Diese Nummer gibt es nicht im Bestand." : "";
+  };
+  const zu = () => { box.hidden = true; box.innerHTML = ""; };
+  const nimm = k => { name.value = k.name; nr.value = gewaehlt = k.nr; lauf++; zu(); werZeigen(); name.focus(); };
+  const zeigen = async () => {
+    const l = ++lauf;
+    if (bdNorm(name.value).replace(/ /g, "").length < 2) return zu();
+    try { await bdKundenLaden(); } catch (e) { console.error("Kundenvorschläge", e); return zu(); }
+    if (l !== lauf) return;
+    const t = bdKundenSuche(name.value), rest = t.length - 6;
+    if (!t.length) return zu();
+    box.innerHTML = t.slice(0, 6).map(k => `<button type="button" data-nr="${k.nr}"><span>${esc(k.name)}</span><span class="kl">${k.nr}</span></button>`).join("")
+      + (rest > 0 ? `<div class="kl">und ${rest} weitere – einfach weitertippen</div>` : "");
+    box.hidden = false;
+    box.querySelectorAll("button").forEach(b => b.onclick = () => { const k = BD_KUNDEN && BD_KUNDEN.find(x => x.nr === b.dataset.nr); if (k) nimm(k); });
+  };
+  name.addEventListener("input", () => {
+    if (gewaehlt && nr.value === gewaehlt) { nr.value = ""; werZeigen(); }   // anderer Name → Nummer passt nicht mehr
+    gewaehlt = ""; zeigen();
+  });
+  nr.addEventListener("input", () => { gewaehlt = ""; werZeigen(); });
+  const tasten = e => {
+    const b = [...box.querySelectorAll("button")], i = b.indexOf(document.activeElement);
+    if (box.hidden || !b.length) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); b[Math.min(i + 1, b.length - 1)].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); i <= 0 ? name.focus() : b[i - 1].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); zu(); name.focus(); }
+  };
+  name.addEventListener("keydown", tasten); box.addEventListener("keydown", tasten);
+  bdKundenLaden().then(werZeigen).catch(e => console.error("Kundenvorschläge", e));
+}
+
 // ------------------------------------------------------------------ Karte anlegen und bearbeiten
-function bdEditor(kid, spalteNeu) {
-  const L = bdStand(), k = kid ? L.find(x => x.id === kid) : { spalte: spalteNeu };
+function bdEditor(board, kid, spalteNeu) {
+  const L = bdStand(board), k = kid ? L.find(x => x.id === kid) : { spalte: spalteNeu };
   if (!k) return;
   const wahl = (n, l, opts, v) => `<label class="crm-f"><span>${l}</span><select data-f="${n}">${opts.map(([o, t]) => `<option value="${o}" ${o === (v || "") ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
   const nur = (s, html) => `<div data-nur="${s}" style="display:contents">${html}</div>`;
   const verlauf = (k.verlauf || []).slice().reverse().map(v => `<li><span class="kl">${datumDe((v.zeit || "").slice(0, 10))}</span> ${esc(v.text)}</li>`).join("");
-  const m = modal(`<div class="crm-dkopf"><input class="crm-dname" data-f="name" aria-label="Name" placeholder="Name" value="${esc(k.name || "")}"><button class="link bd-zu">Schließen</button></div>
+  const m = modal(`<div class="crm-dkopf"><input class="crm-dname" data-f="name" aria-label="Name" placeholder="Name" autocomplete="off" value="${esc(k.name || "")}"><button class="link bd-zu">Schließen</button></div>
+    <div class="bd-vor" hidden></div>
     <div class="crm-grid">
-      <label class="crm-f"><span>Spalte</span><select class="bd-sp">${bdAlleSpalten().map(([s, t]) => `<option value="${s}" ${s === k.spalte ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
-      ${feld("kundennr", "Kundennummer", k.kundennr, "text", `placeholder="z. B. K00123"`)}
-      ${feld("thema", "Thema", k.thema, "text", `placeholder="z. B. Altersvorsorge"`)}
+      <label class="crm-f"><span>Spalte</span><select class="bd-sp">${bdAlleSpalten(board).map(([s, t]) => `<option value="${s}" ${s === k.spalte ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+      <div>${feld("kundennr", "Kundennummer", k.kundennr, "text", `placeholder="kommt über den Namen" autocomplete="off"`)}<div class="bd-wer kl"></div></div>
+      ${feld("thema", "Thema", k.thema, "text", `placeholder="${esc(BD.boards[board].beispiel || "z. B. Altersvorsorge")}"`)}
       ${nur("interesse", wahl("stufe", "Stand", Object.entries(BD.stufen), k.stufe || "gezeigt"))}
       ${nur("nachbetreuung", wahl("bewertung", "Bewertung", [["", "Offen"], ...Object.entries(BD.bewertung)], k.bewertung)
         + feld("service_am", "Nächster Service am", k.service_am, "date")
@@ -343,6 +406,7 @@ function bdEditor(kid, spalteNeu) {
   sp.onchange = () => { zeigen(); const w = $('[data-f="wieder_am"]', m); if (sp.value === "spaeter" && !w.value) w.value = bdInMonaten(3); };
   zeigen();
   $(".bd-zu", m).onclick = modalZu;
+  bdVorschlaege(m);
   if (!kid) $('[data-f="name"]', m).focus();
   if (kid) $(".bd-arch", m).onclick = () => { modalZu(); bdOp("archivieren", { kid }); };
   $(".bd-ok", m).onclick = () => {
@@ -356,7 +420,7 @@ function bdEditor(kid, spalteNeu) {
     modalZu();
     if (!kid) {
       for (const n of Object.keys(f)) if (!f[n]) delete f[n];
-      return bdOp("neu", { kid: bdNeueId(), board: BD_ID, spalte: sp.value, pos: bdObenPos(L, sp.value), felder: f });
+      return bdOp("neu", { kid: bdNeueId(), board, spalte: sp.value, pos: bdObenPos(L, sp.value), felder: f });
     }
     const neu = {};
     for (const [n, v] of Object.entries(f)) if ((k[n] ?? (typeof v === "boolean" ? false : "")) !== v) neu[n] = v || null;
