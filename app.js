@@ -172,7 +172,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "f82ca20211";
+const APP_VERSION = "2af344ba78";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -366,7 +366,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let bereich = "privat";
-const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-aufgaben", aufgaben: "a-heute", social: "s-start" };
+const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-aufgaben", aufgaben: "a-heute", social: "s-start", empfehlungen: "n-empfehlungen", bewertungen: "n-bewertungen" };
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.tab === "vermoegen" && DATEN && vAnsicht !== "uebersicht") { vAnsicht = "uebersicht"; zeichneVermoegen(DATEN); }
   if (b.dataset.tab === "immobilien" && DATEN && immoDetail != null && b.getAttribute("aria-selected") === "true") { immoDetail = null; zeichneImmobilien(DATEN); }
@@ -393,6 +393,7 @@ function bereichWechseln(neu) {
   $("#tabs-aufgaben").hidden = neu !== "aufgaben";
   $("#tabs-social").hidden = neu !== "social";
   document.querySelector(`.tabs button[data-tab="${letzterTab[neu]}"]`).click();
+  if (neu === "empfehlungen" && typeof netzZeichnen === "function") netzZeichnen();   // Netzwerk an die sichtbare Breite anpassen
 }
 document.querySelectorAll(".ebenen button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.ebene === "crm" ? "crm" : letzterDashBereich));
 document.querySelectorAll(".bereiche button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.bereich));

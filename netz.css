@@ -1,0 +1,30 @@
+/* Empfehlungen, Bewertungen und Netzwerk */
+.nz { display: grid; gap: 14px; min-width: 0; }
+.nz-kopf { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.nz-kopf h2 { margin: 0; font-size: 19px; color: var(--navy); font-family: "Source Serif 4", ui-serif, Georgia, serif; font-weight: 600; }
+.nz-zahl { color: var(--t3); font-size: 13px; margin-right: auto; }
+.nz-such { font: inherit; font-size: 16px; width: 190px; max-width: 100%; padding: 6px 11px; border-radius: 10px; border: 1px solid var(--rand); background: #fff; color: var(--t1); }
+.nz-liste { border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: 330px; }
+.nz-liste table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.nz-liste th { position: sticky; top: 0; background: var(--hell); color: var(--t2); font-weight: 600; text-align: left; padding: 7px 10px; font-size: 12.5px; }
+.nz-liste td { padding: 6px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.nz-liste tr[data-nid] { cursor: pointer; } .nz-liste tr[data-nid]:hover td { background: var(--hell); }
+.nz-leer { color: var(--t3); font-size: 13.5px; padding: 14px; }
+.nz-st { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; color: var(--t2); white-space: nowrap; }
+.nz-st.offen { background: var(--warn-bg); color: var(--warn-t); border-color: #ecd9a8; font-weight: 600; }
+.nz-st.fertig { background: var(--gruen-bg); color: var(--gruen); border-color: var(--gruen-rand); }
+.nz-netz { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: auto; max-height: 82vh; -webkit-overflow-scrolling: touch; }
+.nz-netz svg { display: block; margin: 0 auto; }
+.nz-netz .kante { fill: none; stroke: #b9cbe2; stroke-width: 1.6; } .nz-netz .kante.bek { stroke-dasharray: 4 4; }
+.nz-netz .kn { cursor: pointer; } .nz-netz .kn text { font-size: 13px; fill: var(--t1); } .nz-netz .kn.hat text { font-weight: 650; }
+.nz-netz .kn:hover text, .nz-netz .kn:focus text { text-decoration: underline; } .nz-netz .kn:focus { outline: none; }
+.nz-netz .matt { opacity: .18; }
+.nz-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--t3); font-size: 12.5px; }
+.nz-legende i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.nz-legende .strich { width: 22px; height: 0; border-radius: 0; border-top: 2px solid #9db6d4; vertical-align: 4px; } .nz-legende .strich.g { border-top-style: dashed; }
+.nz-knopf { border: 1px solid var(--rand); background: #fff; color: var(--navy); border-radius: 10px; min-width: 36px; padding: 6px 10px; font-size: 14px; }
+.nz-portale { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.nz-portal { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--t1); text-decoration: none; display: block; }
+.nz-portal b { font-size: 21px; color: var(--navy); } .nz-portal .gold, .nz-liste .gold { color: #c98a00; white-space: nowrap; }
+.nz-personen { margin: 4px 0 10px; padding-left: 18px; }
+@media (max-width: 560px) { .nz-liste td, .nz-liste th { padding: 7px 8px; } .nz-emp th:nth-child(3), .nz-emp td:nth-child(3) { display: none; } .nz-emp .nz-st { white-space: normal; padding: 3px 8px; font-size: 12px; } .nz-emp { table-layout: fixed; } .nz-emp th:last-child { width: 31%; } .nz-liste .nz-emp td { white-space: normal; overflow-wrap: anywhere; } .nz-such { width: 100%; } .bereiche { flex-wrap: wrap; border-radius: 16px; } }

@@ -173,6 +173,7 @@ function bdZeichnen() {
   bdStatus();
   imZeichnen();
   tagZeichnen();
+  netzZeichnen();
 }
 function bdBoardZeichnen(board) {
   const ziel = bdOrt(board);
