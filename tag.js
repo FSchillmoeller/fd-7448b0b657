@@ -63,10 +63,10 @@ function tgVorschlaege() {
   const V = aVorschlaege();
   if (!V.length) return "";
   const zeigen = tgVorschlagAlle ? V : V.slice(0, 5);
-  return card(`Vorschläge aus Mail und WhatsApp <span class="kl">${V.length}</span>`, zeigen.map(([vid, v]) => `<div class="tg-vor"><div><b>${esc(v.titel)}</b>
-      <div class="kl">${[v.kontakt, datumDe((v.datum || "").slice(0, 10)), v.betreff].filter(Boolean).map(esc).join(" · ")}</div></div>
-      <div class="tg-vk" data-vid="${esc(vid)}"><button class="crm-chipbtn" data-tg-v="0">Heute</button><button class="crm-chipbtn" data-tg-v="1">Morgen</button><button class="crm-chipbtn" data-tg-v="nein">Nein</button></div></div>`).join("")
-    + (V.length > zeigen.length ? `<button class="link tg-v-alle">Alle ${V.length} anzeigen</button>` : ""), "Mit „Heute“ oder „Morgen“ wird daraus eine Aufgabe.");
+  return card(`Vorschläge aus Notizen, Mail und WhatsApp <span class="kl">${V.length}</span>`, zeigen.map(([vid, v]) => `<div class="tg-vor"><div><b>${esc(v.titel)}</b>
+      <div class="kl">${[v.quelle === "Notiz" ? "Deine Notiz" : "", v.kontakt, datumDe((v.datum || "").slice(0, 10)), v.betreff].filter(Boolean).map(esc).join(" · ")}</div></div>
+      <div class="tg-vk" data-vid="${esc(vid)}">${v.faellig && v.faellig > aPlusTage(aHeute(), 1) ? `<button class="crm-chipbtn" data-tg-v="${esc(v.faellig)}">${datumDe(v.faellig)}</button>` : ""}<button class="crm-chipbtn" data-tg-v="0">Heute</button><button class="crm-chipbtn" data-tg-v="1">Morgen</button><button class="crm-chipbtn" data-tg-v="nein">Nein</button></div></div>`).join("")
+    + (V.length > zeigen.length ? `<button class="link tg-v-alle">Alle ${V.length} anzeigen</button>` : ""), "Mit einem Tipp auf den Tag wird daraus eine Aufgabe.");
 }
 function tagZeichnen() {
   const ziel = $("#crm-aufgaben");
@@ -123,7 +123,7 @@ function tgBinden(ziel, L) {
   ziel.querySelectorAll("[data-tg-v]").forEach(b => b.onclick = () => {
     const vid = b.parentNode.dataset.vid, w = b.dataset.tgV;
     if (w === "nein") return aOp("vorschlag_ablehnen", { vid });
-    aOp("vorschlag_annehmen", { vid, aid: "a" + [...zufall(5)].map(x => x.toString(16).padStart(2, "0")).join(""), felder: { faellig: aPlusTage(aHeute(), Number(w)) } });
+    aOp("vorschlag_annehmen", { vid, aid: "a" + [...zufall(5)].map(x => x.toString(16).padStart(2, "0")).join(""), felder: { faellig: w.length === 10 ? w : aPlusTage(aHeute(), Number(w)) } });
   });
   const alle = $(".tg-v-alle", ziel); if (alle) alle.onclick = () => { tgVorschlagAlle = true; tagZeichnen(); };
   $(".tg-alt", ziel).onclick = () => bereichWechseln("aufgaben");
