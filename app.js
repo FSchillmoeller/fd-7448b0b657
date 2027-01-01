@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "83342b98c5";
+const APP_VERSION = "ff9312f7b2";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -337,7 +337,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let bereich = "privat";
-const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-board", aufgaben: "a-heute", social: "s-start" };
+const letzterTab = { privat: "vermoegen", geschaeft: "g-abschluss", kontakte: "kontakte", crm: "crm-aufgaben", aufgaben: "a-heute", social: "s-start" };
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   if (b.dataset.tab === "vermoegen" && DATEN && vAnsicht !== "uebersicht") { vAnsicht = "uebersicht"; zeichneVermoegen(DATEN); }
   if (b.dataset.tab === "immobilien" && DATEN && immoDetail != null && b.getAttribute("aria-selected") === "true") { immoDetail = null; zeichneImmobilien(DATEN); }

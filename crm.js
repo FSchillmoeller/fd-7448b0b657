@@ -90,7 +90,7 @@ async function fremdeLaden() {   // Änderungen anderer Geräte, die der Mac noc
       const f = await ghFetch(e.path);
       if (!f.ok) continue;
       const ops = await crmEntschluesseln(JSON.parse(atob((await f.json()).content.replace(/\n/g, ""))));
-      CRM_FREMD.push(...ops.filter(o => o.modul !== "aufgaben" && !eigene.has(o.id) && !erledigt.has(o.id)));
+      CRM_FREMD.push(...ops.filter(o => !o.modul && !eigene.has(o.id) && !erledigt.has(o.id)));
     }
   } catch (e) { console.error(e); }
 }
@@ -132,6 +132,13 @@ function stand() {   // CRM + offene Änderungen
       if (op.art === "verkauf") {
         const v = d.verkaeufe[op.vid] = { ...(d.verkaeufe[op.vid] || {}), ...(op.felder || {}) };
         if (v.pid && d.personen[v.pid]) { v.berater = v.berater || d.personen[v.pid].berater; d.personen[v.pid].phase = "gekauft"; }
+      } else if (op.art === "veranstaltung") {
+        const ev = d.veranstaltungen[op.eid] = d.veranstaltungen[op.eid] || { teilnehmer: [] };
+        if (op.titel) ev.titel = op.titel; if (op.datum) ev.datum = op.datum; ev.art = op.typ || ev.art || "Veranstaltung";
+        for (const t of op.teilnehmer || []) if (d.personen[t.pid] && !ev.teilnehmer.some(x => x.pid === t.pid)) {
+          ev.teilnehmer.push({ gekommen: true, ja: false, ...t, berater: d.personen[t.pid].berater });
+          d.personen[t.pid].verlauf.push({ datum: ev.datum || z.slice(0, 10), art: "veranstaltung", text: `${ev.titel}: ${t.gekommen === false ? "nicht gekommen" : "dabei"}` });
+        }
       } else if (op.art === "verkauf_loeschen") delete d.verkaeufe[op.vid];
       else if (op.art === "berater_umbenennen" && d.berater[op.name]) { d.berater[op.neu] = { ...d.berater[op.name], kuerzel: false }; delete d.berater[op.name]; Object.values(d.personen).forEach(x => { if (x.berater === op.name) x.berater = op.neu; }); Object.values(d.verkaeufe).forEach(x => { if (x.berater === op.name) x.berater = op.neu; }); }
       else if (op.art === "berater") d.berater[op.name] = { ...(d.berater[op.name] || {}), ...(("orga" in op) ? { orga: op.orga } : {}), ...(("ehemalig" in op) ? { ehemalig: op.ehemalig } : {}) };
@@ -323,12 +330,12 @@ function confirmLeise(t) {   // kein Browser-Dialog: zweiter Klick bestätigt
   if (b) { b.dataset.sicher = "1"; b.textContent = "Wirklich archivieren?"; }
   return false;
 }
-function neuePerson() {
+function neuePerson(phase) {
   const d = stand();
   const m = modal(`<div class="crm-dkopf"><h2 style="margin:0">Neue Person</h2><button class="icon-btn" id="crm-zu">Abbrechen</button></div>
     <div class="crm-grid">${feld("name", "Name", "")}${feld("telefon", "Telefon", "", "tel")}${feld("email", "E-Mail", "", "email")}${feld("quelle", "Quelle (z. B. Empfehlung)", "")}
     <label class="crm-f"><span>Berater</span><select data-f="berater">${beraterListe(d).map(b => `<option ${b === CRM.ich ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>
-    <label class="crm-f"><span>Phase</span><select id="crm-nph">${CRM.phasen.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select></label></div>
+    <label class="crm-f"><span>Phase</span><select id="crm-nph">${CRM.phasen.map(([k, t]) => `<option value="${k}" ${k === phase ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
     <label class="crm-f"><span>Notiz</span><textarea id="crm-ntext" rows="3"></textarea></label>
     <div class="crm-zeile"><button class="crm-btn" id="crm-anlegen">Anlegen</button></div>`);
   $("#crm-zu").onclick = modalZu;
@@ -357,7 +364,7 @@ function verkaufForm(vid, pid) {
   $("#crm-zu").onclick = modalZu;
   $("#crm-vsp").onclick = () => {
     const f = {};
-    m.querySelectorAll("[data-f]").forEach(el => { let w = el.value.trim(); if (["kaufpreis", "provision", "anzahl"].includes(el.dataset.f) && w !== "") w = Number(w); if (w !== "" && JSON.stringify(w) !== JSON.stringify(v[el.dataset.f] ?? "")) f[el.dataset.f] = w; });
+    m.querySelectorAll("[data-f]").forEach(el => { let w = el.value.trim(); if (["kaufpreis", "provision", "anzahl"].includes(el.dataset.f) && w !== "") w = Number(w); if (w !== "" && JSON.stringify(w) !== JSON.stringify((vid ? v[el.dataset.f] : "") ?? "")) f[el.dataset.f] = w; });
     if (Object.keys(f).length) opNeu("verkauf", { vid: vid || "v" + b64ue(zufall(5)).replace(/[-_]/g, "x").toLowerCase(), felder: f });
     const p = f.pid || v.pid; if (p) detailOeffnen(p); else modalZu();
   };
@@ -366,10 +373,10 @@ function verkaufForm(vid, pid) {
 }
 
 // ------------------------------------------------------------------ Veranstaltungen
-function zeichneVeranstaltungen(d) {
+function zeichneVeranstaltungen(d, root = $("#crm-events"), kopf = true) {
   const evs = Object.entries(d.veranstaltungen).sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || ""));
-  const weiter = new Set(["gespraech", "einwertung", "warteliste", "reservierung", "notar", "gekauft"]);
-  let h = filterKopf(d, false);
+  const weiter = new Set(["gespraech", "beratung", "einwertung", "warteliste", "reservierung", "notar", "gekauft"]);
+  let h = (kopf ? filterKopf(d, false) : "") + `<div><button class="crm-btn im-ev-neu">＋ Veranstaltung</button></div>`;
   if (!evs.length) h += leer("Noch keine Veranstaltung. Wirf die Webinar-Auswertung (Excel) in den Eingang.");
   for (const [eid, e] of evs) {
     const g = (e.teilnehmer || []).filter(t => t.pid && d.personen[t.pid] && passt(d, d.personen[t.pid]));
@@ -382,15 +389,17 @@ function zeichneVeranstaltungen(d) {
     h += card(`${esc(e.titel)} <span class="kl">${datumDe(e.datum)} · ${esc(e.art || "Webinar")}</span>`,
       `<div class="grid kpis">${kpi("Angemeldet", zahl(g.length))}${kpi("Dabei", zahl(dabei.length), g.length ? Math.round(dabei.length / g.length * 100) + " %" : "")}${kpi("„Ja“ gesagt", zahl(ja.length))}${kpi("Heute im Gespräch oder weiter", zahl(wt.length))}</div>`
       + (berZeilen.length > 1 || crmWelt !== "meine" ? `<div style="margin-top:10px">${tabelle([["Berater"], ["Angem.", 1], ["Dabei", 1], ["Ja", 1], ["Weiter", 1]], berZeilen)}</div>` : "")
-      + `<details class="konten"><summary>Gäste (${g.length})</summary><ul class="crm-liste">${liste}</ul></details>`);
+      + `<details class="konten"><summary>Gäste (${g.length})</summary><ul class="crm-liste">${liste}</ul></details><button class="link" data-gast="${esc(eid)}">＋ Gast eintragen</button>`);
   }
-  $("#crm-events").innerHTML = h;
-  filterBinden($("#crm-events"), crmZeichnen);
-  document.querySelectorAll("#crm-events [data-pid]").forEach(el => el.onclick = () => detailOeffnen(el.dataset.pid));
+  root.innerHTML = h;
+  if (kopf) filterBinden(root, crmZeichnen);
+  $(".im-ev-neu", root).onclick = imVeranstaltung;
+  root.querySelectorAll("[data-gast]").forEach(el => el.onclick = () => imGast(el.dataset.gast));
+  root.querySelectorAll("[data-pid]").forEach(el => el.onclick = () => detailOeffnen(el.dataset.pid));
 }
 
 // ------------------------------------------------------------------ Verkäufe
-function zeichneVerkaeufe(d) {
+function zeichneVerkaeufe(d, root = $("#crm-verkauf"), kopf = true) {
   const alleV = Object.entries(d.verkaeufe).filter(([, v]) => {
     const b = v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater);
     if (crmWelt !== "alle" && (crmWelt === "meine") !== meineWelt(d, b)) return false;
@@ -405,26 +414,27 @@ function zeichneVerkaeufe(d) {
   const vol = vs.reduce((s, [, v]) => s + (v.kaufpreis || 0), 0), prov = vs.reduce((s, [, v]) => s + (v.provision || 0), 0);
   const ohnePreis = vs.filter(([, v]) => !v.kaufpreis).length;
   const gruppe = f => { const g = {}; vs.forEach(([, v]) => { const k = f(v) || "unbekannt"; g[k] = (g[k] || 0) + anz(v); }); return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([label, wert]) => ({ label, wert })); };
-  let h = filterKopf(d, false) + `<div class="crm-status"></div>`;
+  let h = kopf ? filterKopf(d, false) + `<div class="crm-status"></div>` : "";
   h += `<div class="grid kpis">${kpi("Verkaufte Wohnungen", zahl(einh), new Set(vs.map(([, v]) => v.pid || v.kaeufer)).size + " Käufer" + (vs.some(([, v]) => v.stellplatz) ? ` · ${vs.filter(([, v]) => v.stellplatz).length} Stellplätze extra` : ""))}${kpi("Volumen", vol ? eur(vol) : "–", ohnePreis ? `${ohnePreis} ohne Kaufpreis` : "")}${kpi("Einheiten (abgerechnet)", gfe ? Math.round(gfe).toLocaleString("de-DE") : "–", mitAbr ? `aus ${mitAbr} Abrechnungspositionen` : "")}${kpi("Deine Provision", prov ? eur(prov) : "–")}${kpi("Objekte", zahl(new Set(vs.map(([, v]) => v.objekt).filter(Boolean)).size))}</div>`;
   h += `<div class="grid crm-2">` + card("Nach Objekt", vs.length ? balken(gruppe(v => v.objekt)) : leer("–"))
     + card("Nach Berater", vs.length ? balken(gruppe(v => v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater)).map(g => { const e = vs.filter(([, v]) => (v.berater || (v.pid && d.personen[v.pid] && d.personen[v.pid].berater) || "unbekannt") === g.label).reduce((s, [, v]) => s + (v.gf_einheiten || 0), 0); return { ...g, zusatz: e ? Math.round(e).toLocaleString("de-DE") + " Einh." : "" }; }), x => x) : leer("–"), "Wohnungen · abgerechnete Einheiten")
     + card("Nach Jahr", vs.length ? balken(gruppe(v => (v.datum || "").slice(0, 4) || "ohne Datum").sort((a, b) => a.label.localeCompare(b.label))) : leer("–")) + `</div>`;
   const zeilen = vs.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) =>
     [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, (anz(v) > 1 ? anz(v) + " × " : "") + (v.stellplatz ? "🅿️ " : "") + esc(v.objekt || "Objekt offen") + (v.einheit ? ` <span class="kl">${esc(v.einheit)}</span>` : ""), esc(v.berater || "") + (v.geteilt_mit ? ` <span class="kl">(geteilt mit ${esc(v.geteilt_mit)})</span>` : ""), v.datum ? datumDe(v.datum) : "–", v.kaufpreis ? eur(v.kaufpreis) : "–", v.gf_einheiten ? Math.round(v.gf_einheiten).toLocaleString("de-DE") : "–"]);
-  h += card(`Alle Verkäufe <button class="icon-btn" id="crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1], ["Einh.", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
+  h += card(`Alle Verkäufe <button class="icon-btn crm-v-neu" style="float:right">＋ Verkauf</button>`, zeilen.length ? tabelle([["Käufer"], ["Objekt"], ["Berater"], ["Datum"], ["Kaufpreis", 1], ["Einh.", 1]], zeilen) : leer("Noch keine Verkäufe in dieser Ansicht."),
     "Quelle: Vertragsliste (alle abgerechneten Verträge), Objekte aus den Projektordnern, Kaufpreise, Provision und Einheiten aus deinen Provisionsabrechnungen.");
   if (leads.length) h += card(`Separat: ${esc([...new Set(leads.map(([, v]) => v.kategorie))].join(", "))} <span class="kl">${leads.length}</span>`,
     tabelle([["Kunde"], ["Art"], ["Berater"], ["Datum"]], leads.sort((a, b) => (b[1].datum || "").localeCompare(a[1].datum || "")).map(([vid, v]) => [`<button class="link crm-pl" data-vid="${vid}">${esc(name(v))}</button>`, esc(v.kategorie.split(" (")[0]), esc(v.berater || "offen"), v.datum ? datumDe(v.datum) : "–"])),
     "Nicht in den Immobilien-Verkäufen gezählt: PlanetHome ist nur Lead-Vermittlung, Altbestand sind Verträge mit Beginn vor 2015 (vorhandene Immobilien, kein Verkauf aus der Orga).");
-  $("#crm-verkauf").innerHTML = h;
-  filterBinden($("#crm-verkauf"), crmZeichnen); crmStatus();
-  document.querySelectorAll("#crm-verkauf [data-vid]").forEach(el => el.onclick = () => verkaufForm(el.dataset.vid));
-  $("#crm-v-neu").onclick = () => verkaufForm(null, null);
+  root.innerHTML = h;
+  if (kopf) filterBinden(root, crmZeichnen);
+  crmStatus();
+  root.querySelectorAll("[data-vid]").forEach(el => el.onclick = () => verkaufForm(el.dataset.vid));
+  $(".crm-v-neu", root).onclick = () => verkaufForm(null, null);
 }
 
 // ------------------------------------------------------------------ Statistik
-function zeichneStatistik(d) {
+function zeichneStatistik(d, root = $("#crm-stat"), kopf = true) {
   const ps = Object.values(d.personen).filter(p => !p.archiviert && passt(d, p));
   const PH = CRM.phasen;
   const offen = ps.filter(p => !["gekauft", "abgesagt"].includes(p.phase));
@@ -432,28 +442,28 @@ function zeichneStatistik(d) {
   const wv = offen.filter(p => p.wiedervorlage && p.wiedervorlage <= heute()).length;
   const vor90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   const aktiv = ps.filter(p => letzte(p) >= vor90).length;
-  let h = filterKopf(d, false);
+  let h = kopf ? filterKopf(d, false) : "";
   h += `<div class="grid kpis">${kpi("Personen", zahl(ps.length), `${zahl(offen.length)} offen`)}${kpi("🔥 heiß", zahl(heiss))}${kpi("Gekauft", zahl(ps.filter(p => p.phase === "gekauft").length))}${kpi("Wiedervorlage fällig", zahl(wv))}${kpi("Aktiv (90 Tage)", zahl(aktiv))}</div>`;
-  const farben = [css("--s1"), css("--s1"), css("--s1"), css("--s3"), css("--s3"), css("--s4"), css("--s4"), css("--s2"), css("--t3"), css("--t3")];
-  h += `<div class="grid crm-2">` + card("Pipeline", balken(PH.map(([k, t], i) => ({ label: t, wert: ps.filter(p => p.phase === k).length, farbe: farben[i] }))));
+  const farbe = k => css({ einwertung: "--s3", warteliste: "--s3", reservierung: "--s4", notar: "--s4", gekauft: "--s2", parkplatz: "--t3", abgesagt: "--t3" }[k] || "--s1");
+  h += `<div class="grid crm-2">` + card("Pipeline", balken(PH.map(([k, t]) => ({ label: t, wert: ps.filter(p => p.phase === k).length, farbe: farbe(k) }))));
   const q = {}; ps.forEach(p => { const k = (p.quelle || "unbekannt").replace(/^Webinar .*/, "Webinar"); q[k] = (q[k] || 0) + 1; });
   const qk = {}; ps.filter(p => p.phase === "gekauft").forEach(p => { const k = (p.quelle || "unbekannt").replace(/^Webinar .*/, "Webinar"); qk[k] = (qk[k] || 0) + 1; });
   h += card("Woher kommen die Leute?", balken(Object.entries(q).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([label, wert]) => ({ label, wert, zusatz: qk[label] ? `${qk[label]} gekauft` : "" }))));
-  const pb = {}; ps.forEach(p => { const b = p.berater || "– ohne Berater –"; const x = pb[b] = pb[b] || { n: 0, w: 0, g: 0 }; x.n++; if (["gespraech", "einwertung", "warteliste", "reservierung", "notar"].includes(p.phase)) x.w++; if (p.phase === "gekauft") x.g++; });
+  const pb = {}; ps.forEach(p => { const b = p.berater || "– ohne Berater –"; const x = pb[b] = pb[b] || { n: 0, w: 0, g: 0 }; x.n++; if (["gespraech", "beratung", "einwertung", "warteliste", "reservierung", "notar"].includes(p.phase)) x.w++; if (p.phase === "gekauft") x.g++; });
   h += card("Nach Berater", tabelle([["Berater"], ["Personen", 1], ["in Arbeit", 1], ["gekauft", 1]], Object.entries(pb).sort((a, b) => b[1].n - a[1].n).map(([b, x]) => [esc(b), x.n, x.w, x.g]))) + `</div>`;
   const mon = {}; ps.forEach(p => { const m = (p.erstellt || "").slice(0, 7); if (m >= "2024-01") mon[m] = (mon[m] || 0) + 1; });
   const ms = Object.keys(mon).sort();
   if (ms.length > 1) {
     const alle = []; for (let [j, m] = ms[0].split("-").map(Number); `${j}-${String(m).padStart(2, "0")}` <= ms[ms.length - 1]; m === 12 ? (j++, m = 1) : m++) alle.push(`${j}-${String(m).padStart(2, "0")}`);
-    h += card("Neue Kontakte pro Monat", platz("crm-c-mon", { labels: alle, serien: [{ name: "Neu", farbe: css("--s1"), werte: alle.map(m => mon[m] || 0) }], art: "balken", hoehe: 180, xfmt: monat }));
+    h += card("Neue Kontakte pro Monat", platz(root.id + "-mon", { labels: alle, serien: [{ name: "Neu", farbe: css("--s1"), werte: alle.map(m => mon[m] || 0) }], art: "balken", hoehe: 180, xfmt: monat }));
   }
-  $("#crm-stat").innerHTML = h;
-  filterBinden($("#crm-stat"), crmZeichnen);
+  root.innerHTML = h;
+  if (kopf) filterBinden(root, crmZeichnen);
   requestAnimationFrame(diagrammeZeichnen);
 }
 
 // ------------------------------------------------------------------ Berater / Orga
-function zeichneBerater(d) {
+function zeichneBerater(d, root = $("#crm-orga")) {
   const ps = Object.values(d.personen).filter(p => !p.archiviert);
   const zeilen = beraterListe(d).map(b => {
     const x = d.berater[b], n = ps.filter(p => p.berater === b).length, g = Object.values(d.verkaeufe).filter(v => v.berater === b).reduce((s, v) => s + (v.stellplatz ? 0 : (v.anzahl ?? 1)), 0);
@@ -461,20 +471,21 @@ function zeichneBerater(d) {
     const sch = x.ich ? `<span class="kl">ich</span>` : `<label class="crm-check"><input type="checkbox" data-orga="${esc(b)}" ${x.orga ? "checked" : ""}> Orga</label> <label class="crm-check"><input type="checkbox" data-ehem="${esc(b)}" ${x.ehemalig ? "checked" : ""} ${x.orga ? "" : "disabled"}> früher</label>`;
     return [esc(b) + (x.kuerzel ? ` <button class="link crm-pl" data-umben="${esc(b)}">umbenennen</button>` : ""), sch, n, ev, g];
   });
-  $("#crm-orga").innerHTML = card("Berater & Orga", tabelle([["Name"], ["Welt"], ["Personen", 1], ["Veranst.", 1], ["Verkäufe", 1]], zeilen),
+  root.innerHTML = card("Berater & Orga", tabelle([["Name"], ["Welt"], ["Personen", 1], ["Veranst.", 1], ["Verkäufe", 1]], zeilen),
     "Haken bei „Orga“ = gehört zu „Meine Welt“ (deine aktuellen und früheren Mitarbeiter). Alle anderen sind Kollegen.") + `<div class="crm-status"></div>`;
   crmStatus();
-  document.querySelectorAll("[data-umben]").forEach(btn => btn.onclick = () => {
+  root.querySelectorAll("[data-umben]").forEach(btn => btn.onclick = () => {
     const td = btn.parentElement; const alt = btn.dataset.umben;
     td.innerHTML = `<input class="crm-sel" value="${esc(alt)}" style="width:170px"> <button class="link">OK</button>`;
     td.querySelector("button").onclick = () => { const neu = td.querySelector("input").value.trim(); if (neu && neu !== alt) opNeu("berater_umbenennen", { name: alt, neu }); };
   });
-  document.querySelectorAll("[data-orga]").forEach(c => c.onchange = () => opNeu("berater", { name: c.dataset.orga, orga: c.checked }));
-  document.querySelectorAll("[data-ehem]").forEach(c => c.onchange = () => opNeu("berater", { name: c.dataset.ehem, ehemalig: c.checked }));
+  root.querySelectorAll("[data-orga]").forEach(c => c.onchange = () => opNeu("berater", { name: c.dataset.orga, orga: c.checked }));
+  root.querySelectorAll("[data-ehem]").forEach(c => c.onchange = () => opNeu("berater", { name: c.dataset.ehem, ehemalig: c.checked }));
 }
 
 // ------------------------------------------------------------------ Einstieg
 function crmZeichnen() {
+  imZeichnen();
   const ziele = ["crm-board", "crm-events", "crm-verkauf", "crm-stat", "crm-orga"].map(id => document.getElementById(id));
   if (ziele.some(z => !z)) return;
   if (!CRM) {

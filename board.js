@@ -1,5 +1,5 @@
 "use strict";
-/* Boards – Trello-artig, unter CRM › Aufgaben (Beratung), Immobilien und Finanzierung. Das alte Aufgaben-Board (aufgaben.js) bleibt davon unberührt.
+/* Boards – Trello-artig, unter CRM › Aufgaben (Beratung) und Finanzierung. Das Ziehen nutzt auch immo.js (Immobilien). Das alte Aufgaben-Board (aufgaben.js) bleibt davon unberührt.
    Daten: board.enc (mit dem Namensschlüssel verschlüsselt, Kontext "finanz-board v1", nur auf deinen Geräten lesbar).
    Änderungen: sofort hier sichtbar, verschlüsselt in denselben privaten Briefkasten wie das Immobilien-CRM
    (Ops mit modul "board"); ohne Briefkasten „Als Datei senden“ (iCloud › 000_Finanzen Eingang). */
@@ -7,7 +7,7 @@
 let BD = null, BD_GELADEN = 0, BD_OFFEN = [], BD_FREMD = [], BD_FEHLER = "";
 let bdSuche = {}, bdZug = null, bdKlickSperre = 0, bdNachholen = false;
 const bdAAD = enc.encode("finanz-board v1");
-const BD_ORTE = { beratung: "crm-aufgaben", immobilien: "crm-immobilien", finanzierung: "crm-finanzierung" };   // Board → Reiter
+const BD_ORTE = { beratung: "crm-aufgaben", finanzierung: "crm-finanzierung" };   // Board → Reiter
 const bdOrt = b => $("#" + BD_ORTE[b]);
 
 // ------------------------------------------------------------------ Laden & Speichern
@@ -150,7 +150,6 @@ function bdKarte(k) {
   const c = [], h = bdHeute();
   if (k.wichtig) c.push(`<span class="bd-chip gold">Wichtig</span>`);
   if (k.kundennr) c.push(`<span class="bd-chip">${esc(k.kundennr)}</span>`);
-  if (k.spalte === "interesse") c.push(`<span class="bd-chip an">${esc(BD.stufen[k.stufe || "gezeigt"])}</span>`);
   if (k.spalte === "nachbetreuung") {
     c.push(`<button class="bd-chip ${k.bewertung === "erhalten" ? "an" : ""}" data-bd-bewertung title="Antippen zum Weiterschalten">${k.bewertung ? (k.bewertung === "erhalten" ? "✓ " : "") + esc(BD.bewertung[k.bewertung]) : "Bewertung offen"}</button>`);
     c.push(`<button class="bd-chip ${k.empfehlung ? "an" : ""}" data-bd-empfehlung title="Antippen zum Umschalten">${k.empfehlung ? "✓ Empfehlung gefragt" : "Empfehlung offen"}</button>`);
@@ -172,13 +171,14 @@ function bdZeichnen() {
   bdNachholen = false;
   for (const b of Object.keys(BD_ORTE)) bdBoardZeichnen(b);
   bdStatus();
+  imZeichnen();
 }
 function bdBoardZeichnen(board) {
   const ziel = bdOrt(board);
   if (!ziel) return;
   if (BD && !BD.boards[board]) { ziel.innerHTML = card("Board", "<p>Dieses Board ist gleich da. Bitte in ein paar Minuten auf „Aktualisieren“ tippen.</p>"); return; }
   if (!BD) {
-    ziel.innerHTML = card({ beratung: "Beratungs-Board", immobilien: "Immobilien-Board", finanzierung: "Finanzierungs-Board" }[board], BD_FEHLER ? `<p>${esc(BD_FEHLER)}</p><button class="crm-btn bd-auf">Erneut versuchen</button>`
+    ziel.innerHTML = card({ beratung: "Beratungs-Board", finanzierung: "Finanzierungs-Board" }[board], BD_FEHLER ? `<p>${esc(BD_FEHLER)}</p><button class="crm-btn bd-auf">Erneut versuchen</button>`
       : `<p>Das Board enthält Namen und ist deshalb extra geschützt.</p><button class="crm-btn bd-auf">Mit Face ID öffnen</button> <span class="kl bd-auf-f"></span>`);
     $(".bd-auf", ziel).onclick = async () => {
       try { if (!CRM_NK) { await crmEntsperren(); crmZeichnen(); } await bdNeuLaden(); bdZeichnen(); }
@@ -290,6 +290,7 @@ document.addEventListener("pointerup", e => {
   const kid = z.el.dataset.kid, ziel = z.ziel, vor = nachbar(z.platz, "previousElementSibling"), nach = nachbar(z.platz, "nextElementSibling");
   const board = Object.keys(BD_ORTE).find(b => bdOrt(b).contains(z.el));
   bdZugEnde();
+  if (!board) return imAblegen(kid, ziel);
   bdAblegen(board, kid, ziel, vor, nach);
 });
 document.addEventListener("pointercancel", e => { if (bdZug && e.pointerId === bdZug.id) { bdZugEnde(); bdZeichnen(); } });
@@ -391,7 +392,6 @@ function bdEditor(board, kid, spalteNeu) {
       <label class="crm-f"><span>Spalte</span><select class="bd-sp">${bdAlleSpalten(board).map(([s, t]) => `<option value="${s}" ${s === k.spalte ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
       <div>${feld("kundennr", "Kundennummer", k.kundennr, "text", `placeholder="kommt über den Namen" autocomplete="off"`)}<div class="bd-wer kl"></div></div>
       ${feld("thema", "Thema", k.thema, "text", `placeholder="${esc(BD.boards[board].beispiel || "z. B. Altersvorsorge")}"`)}
-      ${nur("interesse", wahl("stufe", "Stand", Object.entries(BD.stufen), k.stufe || "gezeigt"))}
       ${nur("nachbetreuung", wahl("bewertung", "Bewertung", [["", "Offen"], ...Object.entries(BD.bewertung)], k.bewertung)
         + feld("service_am", "Nächster Service am", k.service_am, "date")
         + `<label class="crm-f crm-check"><input type="checkbox" data-f="empfehlung" ${k.empfehlung ? "checked" : ""}> Empfehlung gefragt</label>`)}
