@@ -1,5 +1,5 @@
 "use strict";
-/* Boards – Trello-artig, unter CRM › Aufgaben (Beratung) und Finanzierung. Das Ziehen nutzt auch immo.js (Immobilien). Das alte Aufgaben-Board (aufgaben.js) bleibt davon unberührt.
+/* Boards – Trello-artig, unter CRM › Beratung und Finanzierung. Das Ziehen nutzen auch immo.js (Immobilien) und tag.js (Aufgaben). Das alte Aufgaben-Board (aufgaben.js) bleibt davon unberührt.
    Daten: board.enc (mit dem Namensschlüssel verschlüsselt, Kontext "finanz-board v1", nur auf deinen Geräten lesbar).
    Änderungen: sofort hier sichtbar, verschlüsselt in denselben privaten Briefkasten wie das Immobilien-CRM
    (Ops mit modul "board"); ohne Briefkasten „Als Datei senden“ (iCloud › 000_Finanzen Eingang). */
@@ -7,7 +7,7 @@
 let BD = null, BD_GELADEN = 0, BD_OFFEN = [], BD_FREMD = [], BD_FEHLER = "";
 let bdSuche = {}, bdZug = null, bdKlickSperre = 0, bdNachholen = false;
 const bdAAD = enc.encode("finanz-board v1");
-const BD_ORTE = { beratung: "crm-aufgaben", finanzierung: "crm-finanzierung" };   // Board → Reiter
+const BD_ORTE = { beratung: "crm-beratung", finanzierung: "crm-finanzierung" };   // Board → Reiter
 const bdOrt = b => $("#" + BD_ORTE[b]);
 
 // ------------------------------------------------------------------ Laden & Speichern
@@ -172,6 +172,7 @@ function bdZeichnen() {
   for (const b of Object.keys(BD_ORTE)) bdBoardZeichnen(b);
   bdStatus();
   imZeichnen();
+  tagZeichnen();
 }
 function bdBoardZeichnen(board) {
   const ziel = bdOrt(board);
@@ -196,14 +197,13 @@ function bdBoardZeichnen(board) {
     <div class="bd-unten">${S.filter(s => s[2] === "unten").map(s => bdSpalte(s, L)).join("")}</div>
     ${archiv.length ? `<details class="bd-archiv" ${archivOffen ? "open" : ""}><summary>Archiv (${archiv.length})</summary><ul>${archiv.map(k => `<li>${esc(k.name)} <button class="bd-leise" data-bd-zurueck="${esc(k.id)}">Zurückholen</button></li>`).join("")}</ul></details>` : ""}
     <div class="bd-status" role="status"></div>
-    <div class="bd-hinweis">Karte ziehen zum Verschieben, auf dem iPhone vorher kurz gedrückt halten. Antippen öffnet die Karte.${board === "beratung" ? ` <button class="bd-leise bd-alt">Zum bisherigen Aufgaben-Board</button>` : ""}</div></div>`;
+    <div class="bd-hinweis">Karte ziehen zum Verschieben, auf dem iPhone vorher kurz gedrückt halten. Antippen öffnet die Karte.</div></div>`;
   $(".bd-spalten", ziel).scrollLeft = links;
   const karte = el => L.find(k => k.id === el.closest("[data-kid]").dataset.kid);
   ziel.querySelectorAll("[data-bd-neu]").forEach(b => b.onclick = () => bdEditor(board, null, b.dataset.bdNeu));
   ziel.querySelectorAll("[data-bd-zurueck]").forEach(b => b.onclick = () => bdOp("zurueckholen", { kid: b.dataset.bdZurueck }));
   ziel.querySelectorAll("[data-bd-bewertung]").forEach(b => b.onclick = () => { const k = karte(b); bdOp("aendern", { kid: k.id, felder: { bewertung: { "": "angefragt", angefragt: "erhalten", erhalten: null }[k.bewertung || ""] } }); });
   ziel.querySelectorAll("[data-bd-empfehlung]").forEach(b => b.onclick = () => { const k = karte(b); bdOp("aendern", { kid: k.id, felder: { empfehlung: k.empfehlung ? null : true } }); });
-  if (board === "beratung") $(".bd-alt", ziel).onclick = () => { bereichWechseln("aufgaben"); $('.tabs button[data-tab="a-board"]').click(); };
   $(".bd-such", ziel).oninput = e => {
     bdSuche[board] = e.target.value; const pos = e.target.selectionStart; bdZeichnen();
     const n = $(".bd-such", ziel); n.focus(); n.setSelectionRange(pos, pos);
@@ -289,8 +289,9 @@ document.addEventListener("pointerup", e => {
   const nachbar = (el, r) => { do el = el[r]; while (el && !el.matches(".bd-karte:not(.weg)")); return el ? el.dataset.kid : null; };
   const kid = z.el.dataset.kid, ziel = z.ziel, vor = nachbar(z.platz, "previousElementSibling"), nach = nachbar(z.platz, "nextElementSibling");
   const board = Object.keys(BD_ORTE).find(b => bdOrt(b).contains(z.el));
+  const aufgabe = $("#crm-aufgaben").contains(z.el);
   bdZugEnde();
-  if (!board) return imAblegen(kid, ziel);
+  if (!board) return aufgabe ? tagAblegen(kid, ziel) : imAblegen(kid, ziel);
   bdAblegen(board, kid, ziel, vor, nach);
 });
 document.addEventListener("pointercancel", e => { if (bdZug && e.pointerId === bdZug.id) { bdZugEnde(); bdZeichnen(); } });
@@ -342,8 +343,8 @@ function bdKundenSuche(text) {   // jedes getippte Wort muss ein Wortanfang im N
 }
 function bdVorschlagZu() { document.querySelectorAll(".bd-vor").forEach(x => { x.hidden = true; x.innerHTML = ""; }); document.querySelectorAll(".bd-wer").forEach(x => x.textContent = ""); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) { BD_KUNDEN = null; bdVorschlagZu(); } });
-function bdVorschlaege(m) {
-  const name = $('[data-f="name"]', m), nr = $('[data-f="kundennr"]', m), box = $(".bd-vor", m), wer = $(".bd-wer", m);
+function bdVorschlaege(m, nameFeld = "name") {
+  const name = $(`[data-f="${nameFeld}"]`, m), nr = $('[data-f="kundennr"]', m), box = $(".bd-vor", m), wer = $(".bd-wer", m);
   let gewaehlt = "", lauf = 0;   // gewaehlt: Nummer, die gerade über einen Vorschlag kam
   const werZeigen = () => {
     const v = nr.value.trim().toUpperCase(), k = v && BD_KUNDEN && BD_KUNDEN.find(x => x.nr === v);

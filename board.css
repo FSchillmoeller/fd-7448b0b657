@@ -70,6 +70,17 @@ body.bd-ziehen, body.bd-ziehen * { cursor: grabbing !important; -webkit-user-sel
 .bd-vor div { padding: 7px 12px; }
 .bd-wer { margin-top: 3px; }
 
+.tg-sub { font-size: 12px; }
+.tg-jetzt { border-color: var(--bd-gold); }
+.tg-fest { cursor: pointer; }
+.tg-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.tg-k { font: inherit; font-size: 12.5px; color: var(--bd-text); background: none; border: 1px solid var(--bd-text2); border-radius: 7px; padding: 5px 9px; cursor: pointer; }
+.tg-k:hover { background: var(--bd-chip); }
+.tg-status { margin-top: 10px; font-size: 13px; }
+.tg-vor { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.tg-vor > div:first-child { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.tg-vk { display: flex; gap: 6px; }
+
 .im-teile { float: none; margin: 0; justify-self: start; flex-wrap: wrap; }
 .im-teile button { font-size: 14px; padding: 7px 13px; }
 #crm-immobilien .crm-kopf { margin: 0; }
@@ -81,9 +92,12 @@ body.bd-ziehen, body.bd-ziehen * { cursor: grabbing !important; -webkit-user-sel
 .im-alt { font-size: 13px; }
 
 @media (min-width: 761px) {
+  .tg .bd-spalten { min-height: 34vh; }
+  .tg .bd-unten { grid-template-columns: repeat(4, 1fr); }
+  .tg .bd-unten .bd-karten { grid-template-columns: 1fr; }
   .im .bd-spalten .bd-spalte { flex-basis: 160px; }
   .bd-spalten { min-height: 46vh; }
-  #crm-aufgaben .bd, #crm-immobilien .bd, #crm-finanzierung .bd { width: min(1800px, calc(100vw - 32px)); margin-left: calc((100% - min(1800px, calc(100vw - 32px))) / 2); }
+  #crm-aufgaben .bd, #crm-beratung .bd, #crm-immobilien .bd, #crm-finanzierung .bd { width: min(1800px, calc(100vw - 32px)); margin-left: calc((100% - min(1800px, calc(100vw - 32px))) / 2); }
 }
 @media (max-width: 760px) {
   .bd { padding: 14px 12px; border-radius: 14px; }
