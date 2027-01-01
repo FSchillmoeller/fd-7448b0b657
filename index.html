@@ -12,29 +12,29 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Finanzen">
-<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#151514" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Finanzen</title>
 <style>
-:root {
+:root {   /* Farben wie finanzberatungmainz.de: Weiß, Dunkelblau, etwas Gold – bewusst immer hell, auch wenn das Gerät dunkel eingestellt ist */
   color-scheme: light;
-  --bg: #f6f6f4; --card: #fcfcfb; --line: #e6e5e0; --grid: #ecebe7;
-  --t1: #0b0b0b; --t2: #52514e; --t3: #8a8985;
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
-  --warn-bg: #fff4e0; --warn-t: #7a4a00; --rot: #c8452c; --gruen-bg: #eef8f1; --gruen-rand: #c9e8d3; --gruen: #13895f;
-  --radius: 14px;
+  --bg: #ffffff; --card: #ffffff; --line: #dfe7f1; --grid: #edf2f8; --hell: #f4f7fb;
+  --navy: #002551; --rand: #5f83b0;
+  --t1: #0b2447; --t2: #435068; --t3: #617089;
+  --s1: #1f62b0; --s2: #e0702f; --s3: #1a9467; --s4: #d99a14;
+  --warn-bg: #fdf3dc; --warn-t: #6f4d00; --rot: #b93a20; --gruen-bg: #eef8f1; --gruen-rand: #a9d8bb; --gruen: #13734f;
+  --radius: 12px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #151514; --card: #1e1e1d; --line: #2e2e2c; --grid: #2a2a28;
-    --t1: #f0efec; --t2: #c3c2b7; --t3: #8f8e86;
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-    --warn-bg: #3a2c12; --warn-t: #f3d49a; --rot: #f0846b; --gruen-bg: #16281e; --gruen-rand: #24452f; --gruen: #4fcf96;
-  }
+/* dunkelblaue Kacheln: Kennzahlen und Karten – gleiche Farbnamen, helle Schrift */
+.card.kpi, .card.hero, .a-kachel, .s-kachel, .crm-karte {
+  --card: #002551; --bg: #0d3566; --line: #24497c; --grid: #143a6c; --rand: #002551;
+  --t1: #ffffff; --t2: #dbe5f1; --t3: #b4c5da; --s1: #9cc4f5; --s3: #7fe0b6; --s4: #f0c050;
+  --warn-bg: #e0a92e; --warn-t: #2b1d00; --rot: #ffb3a1; --gruen-bg: #143a6c; --gruen: #8fe5bf; color: var(--t1);
 }
+.a-kachel { --warn-t: #f0c050; }
+.s-kachel { background: var(--card); border-radius: var(--radius); padding: 12px 14px; margin: 0 10px 10px 0; flex: 0 1 170px; min-width: 130px; }
+.s-kachel b { font-size: 1.4em; } .card .s-kachel .sub { margin: 2px 0 0; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--t1);
@@ -42,10 +42,11 @@ html, body { margin: 0; background: var(--bg); color: var(--t1);
   -webkit-text-size-adjust: 100%; font-variant-numeric: tabular-nums; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; color: var(--navy); }
+h1, .bd-kopf h2 { font-family: "Source Serif 4", ui-serif, Georgia, serif; font-weight: 600; }
 .stand { color: var(--t3); font-size: 12px; }
 button { font: inherit; cursor: pointer; }
-.icon-btn { background: none; border: 1px solid var(--line); color: var(--t2); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.icon-btn { background: none; border: 1px solid var(--rand); color: var(--t2); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
 nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0 10px; margin-bottom: 4px; }
 .bereiche { display: inline-flex; background: var(--line); border-radius: 999px; padding: 3px; gap: 2px; margin-bottom: 8px; }
 .bereiche button { border: 0; background: none; color: var(--t2); padding: 5px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600; }
@@ -81,12 +82,12 @@ tr.pv-drow > td { padding: 4px 0 12px 14px; border-left: 3px solid var(--s1); }
 .hero2 .v { font-size: 34px; }
 .hero .d.klein { margin-top: 6px; font-size: 12px; }
 @media (max-width: 560px) { .hero2 .v { font-size: 24px; } .hero2 .l { font-size: 13px; } .hero .d { font-size: 11.5px; } }
-button.kachel { display: block; text-align: left; align-self: stretch; font: inherit; color: inherit; cursor: pointer; width: 100%; }
-button.kachel:hover { border-color: var(--s1); }
+button.kachel { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; text-align: left; align-self: stretch; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+button.kachel:hover { --card: #0d3566; }
 button.kachel .l { color: var(--s1); }
 .seg.wrap { float: none; display: flex; flex-wrap: wrap; gap: 4px; }
 .rot { color: var(--rot); font-size: 12.5px; }
-.ok { color: var(--s3); font-weight: 600; }
+.ok { color: var(--gruen); font-weight: 600; }
 .fehlwert { color: var(--t3); font-style: italic; font-size: 12.5px; }
 .abg { color: var(--s4); font-weight: 700; cursor: help; }
 .klein { color: var(--t3); font-size: 11.5px; }
@@ -142,7 +143,7 @@ tr.klick { cursor: pointer; } tr.klick:hover td, tr.aktiv td { background: var(-
 .kpis { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .two { grid-template-columns: 1fr; }
 @media (min-width: 860px) { .two { grid-template-columns: 3fr 2fr; } }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--rand); border-radius: var(--radius); padding: 14px 16px; min-width: 0; }
 .card h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
 .card .sub { color: var(--t3); font-size: 12px; margin: -6px 0 10px; }
 .kpi .l { color: var(--t2); font-size: 13px; }
@@ -186,9 +187,9 @@ table.abdeckung td, table.abdeckung th { padding-left: 4px; padding-right: 4px; 
 select { font: inherit; font-size: 13px; color: var(--t1); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 /* Sperrbildschirm */
 .lock { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
-.lock .logo { width: 72px; height: 72px; border-radius: 18px; background: var(--s1); color: #fff; font-size: 38px; display: grid; place-items: center; font-weight: 700; }
+.lock .logo { width: 72px; height: 72px; border-radius: 18px; background: var(--navy); color: #fff; font-size: 38px; display: grid; place-items: center; font-weight: 700; }
 .lock p { color: var(--t2); max-width: 420px; margin: 0; }
-.primary { background: var(--s1); color: #fff; border: 0; border-radius: 12px; padding: 13px 22px; font-size: 16px; font-weight: 600; min-width: 240px; }
+.primary { background: var(--navy); color: #fff; border: 0; border-radius: 12px; padding: 13px 22px; font-size: 16px; font-weight: 600; min-width: 240px; }
 .primary:disabled { opacity: .5; }
 .link { background: none; border: 0; color: var(--s1); font-size: 14px; padding: 6px; }
 .pw { display: none; flex-direction: column; gap: 8px; align-items: center; }
@@ -335,14 +336,14 @@ footer details { margin-top: 6px; }
     <footer id="fuss"></footer>
   </div>
 </div>
-<link rel="stylesheet" href="crm.css?v=5430430f60">
-<link rel="stylesheet" href="aufgaben.css?v=5430430f60">
-<link rel="stylesheet" href="board.css?v=5430430f60">
-<script src="app.js?v=5430430f60"></script>
-<script src="crm.js?v=5430430f60"></script>
-<script src="aufgaben.js?v=5430430f60"></script>
-<script src="board.js?v=5430430f60"></script>
-<script src="immo.js?v=5430430f60"></script>
-<script src="tag.js?v=5430430f60"></script>
+<link rel="stylesheet" href="crm.css?v=99d9c2ef2d">
+<link rel="stylesheet" href="aufgaben.css?v=99d9c2ef2d">
+<link rel="stylesheet" href="board.css?v=99d9c2ef2d">
+<script src="app.js?v=99d9c2ef2d"></script>
+<script src="crm.js?v=99d9c2ef2d"></script>
+<script src="aufgaben.js?v=99d9c2ef2d"></script>
+<script src="board.js?v=99d9c2ef2d"></script>
+<script src="immo.js?v=99d9c2ef2d"></script>
+<script src="tag.js?v=99d9c2ef2d"></script>
 </body>
 </html>

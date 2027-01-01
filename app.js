@@ -172,7 +172,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "5430430f60";
+const APP_VERSION = "99d9c2ef2d";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1609,7 +1609,7 @@ function zeichneSocial(D) {
   const I = (SM.instagram && SM.instagram.follower != null) ? SM.instagram : null; // Instagram-Konto
   const zahl = v => v == null ? "–" : new Intl.NumberFormat("de-DE").format(v);
   const monat = k => { const [j, m] = k.split("-"); return m + "." + j; };
-  const kachel = (w, l) => `<div style="margin:0 18px 10px 0"><b style="font-size:1.4em">${w}</b><div class="sub">${l}</div></div>`;
+  const kachel = (w, l) => `<div class="s-kachel"><b>${w}</b><div class="sub">${l}</div></div>`;
   const monate = L ? Object.entries(L.monate || {}) : [];
   const jahr = String(new Date().getFullYear());
   const diesesJahr = monate.filter(([k]) => k.startsWith(jahr)).reduce((s, [, n]) => s + n, 0);

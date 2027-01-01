@@ -2,15 +2,15 @@
 .crm-kopf { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .crm-kopf .seg { float: none; margin: 0; }
 .crm-kopf .seg button { font-size: 13px; padding: 5px 10px; }
-.crm-sel { font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--t1); min-width: 0; }
+.crm-sel { font: inherit; font-size: 14px; padding: 6px 9px; border: 1px solid var(--rand); border-radius: 9px; background: var(--card); color: var(--t1); min-width: 0; }
 input.crm-sel { flex: 1 1 180px; max-width: 320px; }
 .crm-check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--t2); }
 .crm-status { margin: -2px 0 8px; font-size: 13px; }
 .crm-warn { color: var(--warn-t); background: var(--warn-bg); padding: 2px 8px; border-radius: 6px; }
 .crm-board { min-width: 0; max-width: 100%; display: flex; gap: 10px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; align-items: flex-start; }
-.crm-spalte { flex: 0 0 262px; width: 262px; min-width: 0; background: var(--line); border-radius: 12px; padding: 8px; scroll-snap-align: start; max-height: calc(100vh - 220px); display: flex; flex-direction: column; }
+.crm-spalte { flex: 0 0 262px; width: 262px; min-width: 0; background: var(--card); border: 1.5px solid var(--rand); border-radius: 12px; padding: 8px; scroll-snap-align: start; max-height: calc(100vh - 220px); display: flex; flex-direction: column; }
 .crm-spalte.ueber { outline: 2px dashed var(--s1); }
-.crm-sp-kopf { font-weight: 600; font-size: 13.5px; padding: 2px 4px 8px; display: flex; gap: 6px; align-items: baseline; }
+.crm-sp-kopf { font-weight: 600; font-size: 13.5px; color: var(--navy); border-bottom: 1.5px solid var(--rand); margin: 0 -8px 8px; padding: 2px 12px 8px; display: flex; gap: 6px; align-items: baseline; }
 .crm-plus { margin-left: auto; border: 0; background: var(--card); color: var(--t1); border-radius: 7px; padding: 0 8px; font-size: 16px; line-height: 1.5; }
 .crm-karten { display: grid; gap: 7px; overflow-y: auto; min-height: 30px; }
 .crm-karte { background: var(--card); border-radius: 10px; padding: 9px 10px; cursor: pointer; box-shadow: 0 1px 1px rgba(0,0,0,.08); border: 1px solid transparent; }
@@ -26,7 +26,7 @@ input.crm-sel { flex: 1 1 180px; max-width: 320px; }
 .crm-chip.rot { color: var(--rot); font-weight: 600; }
 .crm-letzt { font-size: 11.5px; color: var(--t3); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-faellig { margin-bottom: 10px; }
-.crm-chipbtn { border: 1px solid var(--line); background: var(--bg); color: var(--t1); border-radius: 8px; padding: 4px 9px; margin: 0 6px 6px 0; font-size: 13px; }
+.crm-chipbtn { border: 1px solid var(--rand); background: var(--bg); color: var(--t1); border-radius: 8px; padding: 4px 9px; margin: 0 6px 6px 0; font-size: 13px; }
 .crm-detail { max-width: 640px; }
 .crm-dkopf { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .crm-dname { font: inherit; font-size: 19px; font-weight: 700; border: 0; border-bottom: 1px dashed var(--line); background: none; color: var(--t1); flex: 1; min-width: 0; padding: 4px 0; }
