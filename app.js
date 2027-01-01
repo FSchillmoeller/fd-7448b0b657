@@ -69,16 +69,44 @@ function hinweisBanner(html) {
   d.querySelector("button").onclick = () => d.remove();
   document.body.prepend(d);
 }
-// Namen ein-/ausblenden (Knopf bei den Kunden): Einblenden jedes Mal mit Face ID, Ausblenden jederzeit.
-// Beim Sperren und sobald die App in den Hintergrund geht, sind die Namen wieder weg.
+// Namen ein-/ausblenden: ein Schalter für alle Bereiche (Knopf oben; die Knöpfe bei Kunden und Kontakten tun dasselbe).
+// Im Hintergrund sind die Namen weg und kommen beim Zurückkehren wieder. Nach „Sperren“ oder „Ausblenden“ braucht es wieder Face ID.
 const namenFreigeschaltet = () => !!(ZUGANG && (ZUGANG.namen || []).length);
 const namenSichtbar = () => Object.keys(NAMEN).length > 0;
 const NM = () => NAMEN;
-async function namenEinblenden() {
-  const { id, prf } = await passkeyPrf(ZUGANG);
-  await namenLaden(await kekAusPrf(prf), id);
-  if (!namenSichtbar()) throw new Error("Namen konnten nicht entschlüsselt werden.");
+let namenAn = false;   // Wunsch „eingeblendet“, nur im Speicher
+async function namenHolen() {   // mit dem Schlüssel, der seit Face ID im Speicher liegt
+  const nk = CRM_NK, N = await namenEntschluesseln(nk, await laden("namen.enc"));
+  if (namenAn && nk === CRM_NK && !document.hidden) NAMEN = N;   // sonst inzwischen gesperrt, ausgeblendet oder im Hintergrund
 }
+async function namenEinblenden() {
+  if (!CRM_NK) await crmEntsperren();   // fragt Face ID
+  namenAn = true;
+  await namenHolen();
+  if (!AUFG) await aufgNeuLaden();
+  if (!BD) await bdNeuLaden();
+}
+function namenAusblenden() {
+  namenAn = false; NAMEN = {};
+  crmSperren(); aufgSperren(); bdSperren();
+  const m = document.getElementById("crm-modal"); if (m) m.hidden = true;
+}
+async function namenSchalten() {
+  const b = $("#btn-namen-alle");
+  if (b.disabled || !DK) return;
+  b.disabled = true;
+  try { if (namenSichtbar()) namenAusblenden(); else { b.textContent = "Lädt …"; await namenEinblenden(); } }
+  catch (e) { console.error(e); if (e.name !== "NotAllowedError") hinweisBanner(esc(e.message || String(e))); }
+  b.disabled = false; namenKnopf();
+  if (DK && DATEN) { zeichnen(); requestAnimationFrame(diagrammeZeichnen); }
+}
+function namenKnopf() {
+  const b = $("#btn-namen-alle");
+  b.hidden = !namenFreigeschaltet();
+  if (b.disabled) return;
+  b.textContent = namenSichtbar() ? "Namen ausblenden" : "Namen einblenden"; b.setAttribute("aria-pressed", namenSichtbar());
+}
+$("#btn-namen-alle").onclick = namenSchalten;
 const kName = k => NM()[k] ? `${esc(NM()[k])} <span class="kl">${esc(k)}</span>` : esc(k);
 const kPasst = (k, q) => String(k).toLowerCase().includes(q) || (NM()[k] || "").toLowerCase().includes(q);
 
@@ -144,7 +172,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "ed2abc4e8b";
+const APP_VERSION = "5430430f60";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -201,7 +229,8 @@ async function faceIdOeffnen(auto = false) {
     await oeffnenMitDk(dk);
     if (typeof crmNachLogin === "function") crmNachLogin(kek, id).then(() => typeof crmZeichnen === "function" && crmZeichnen())
       .then(() => typeof aufgNachLogin === "function" && aufgNachLogin())
-      .then(() => typeof bdNachLogin === "function" && bdNachLogin());
+      .then(() => typeof bdNachLogin === "function" && bdNachLogin())
+      .then(async () => { if (namenAn && CRM_NK && DK) { await namenHolen(); if (DK) zeichnen(); } }).catch(e => console.error("Namen", e));
     if (neuFrei) hinweisBanner("✅ Kundennamen freigeschaltet. Jetzt <b>finanz-zugang.json</b> aus Downloads in den Ordner <b>Eingang</b> ziehen – dann gibt es den Knopf „Namen einblenden“ auch auf deinen anderen Geräten.");
   } catch (e) {
     if (e.name === "NotAllowedError") {
@@ -228,7 +257,7 @@ $("#btn-pw").onclick = mitPasswort;
 $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") mitPasswort(); });
 
 function sperren() {
-  DK = null; DATEN = null; NAMEN = {};
+  DK = null; DATEN = null; NAMEN = {}; namenAn = false;
   if (typeof crmSperren === "function") crmSperren();
   if (typeof aufgSperren === "function") aufgSperren();
   if (typeof bdSperren === "function") bdSperren();
@@ -331,8 +360,8 @@ $("#btn-sich-pw").onclick = async () => {
 // automatisch sperren, wenn die App länger als 5 Minuten im Hintergrund war
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { versteckt = Date.now(); if (namenSichtbar()) { NAMEN = {}; if (DK) zeichnen(); } }
-  else if (DK && versteckt && Date.now() - versteckt > 5 * 60 * 1000) { sperren(); faceIdOeffnen(true); }
-  else if (DK) oeffnenMitDk(DK).catch(e => console.error(e));
+  else if (DK && versteckt && Date.now() - versteckt > 5 * 60 * 1000) { const an = namenAn; sperren(); namenAn = an; faceIdOeffnen(true); }   // nach Face ID sind die Namen wieder da
+  else if (DK) (namenAn && CRM_NK ? namenHolen().catch(e => console.error("Namen", e)) : Promise.resolve()).then(() => DK && oeffnenMitDk(DK)).catch(e => console.error(e));
   else if (ZUGANG && !$("#sperre").hidden && $("#pw-box").style.display !== "flex") faceIdOeffnen(true);   // gesperrte App wieder im Vordergrund
 });
 
@@ -1074,7 +1103,7 @@ function zeichneProvisionen(D) {
     "Grundlage für die Frage, welche Kunden du abgeben kannst: Provision je Kunde im gewählten Zeitraum, nach Stornoreserve, ohne USt"
     + (ohneK ? ` · nicht enthalten: ${eurC(ohneK)} ohne Kundenbezug (laufende FNZ-Provision rechnet FNZ je Fonds ab, nicht je Kunde; Overhead aus dem Pool)` : ""));
   h += card("Kunden", `<div class="pv-filter">${seg("seg-pvk", ["wert", "lauf"], pvSortK, w => w === "wert" ? "nach Provision" : "nach laufender Provision")}`
-    + (namenFreigeschaltet() ? ` <button class="icon-btn" id="btn-namen" aria-pressed="${namenSichtbar()}">${namenSichtbar() ? "Namen ausblenden" : "Namen einblenden (Face ID)"}</button>` : "") + `</div>`
+    + (namenFreigeschaltet() ? ` <button class="icon-btn" id="btn-namen" aria-pressed="${namenSichtbar()}">${namenSichtbar() ? "Namen ausblenden" : "Namen einblenden"}</button>` : "") + `</div>`
     + `<input id="pv-such-k" class="such" type="search" placeholder="${namenSichtbar() ? "Name oder Kundennummer suchen" : "Kundennummer suchen, z.B. K00042"}" value="${esc(pvSucheK)}"><div id="pv-kunden"></div>`,
     (namenFreigeschaltet() ? "Namen nur auf deinen Geräten entschlüsselt (eigener Schlüssel, Einblenden mit Face ID)" : "online nur Kundennummern – Namen lassen sich über die Seite in ~/Finanzen-Privat freischalten; dort liegt auch die Excel mit Namen")
     + " · laufend = Bestand, KBB, Dynamik · Kunde antippen klappt seine Verträge mit der Provision je Jahr auf (nochmal antippen schließt)");
@@ -1189,12 +1218,7 @@ function zeichneProvisionen(D) {
   const neu = () => { zeichneProvisionen(D); requestAnimationFrame(diagrammeZeichnen); };
   document.querySelectorAll("#seg-pvn button").forEach(b => b.onclick = () => { pvNummer = b.dataset.v; neu(); });
   const bn = $("#btn-namen");
-  if (bn) bn.onclick = async () => {
-    if (namenSichtbar()) { NAMEN = {}; neu(); return; }
-    bn.disabled = true;
-    try { await namenEinblenden(); neu(); }
-    catch (e) { bn.disabled = false; if (e.name !== "NotAllowedError") hinweisBanner(esc(e.message || String(e))); }
-  };
+  if (bn) bn.onclick = namenSchalten;
   document.querySelectorAll("#seg-pvk button").forEach(b => b.onclick = () => { pvSortK = b.dataset.v;
     document.querySelectorAll("#seg-pvk button").forEach(x => x.setAttribute("aria-pressed", x === b)); kunden(); });
   document.querySelectorAll("#seg-pvb button").forEach(b => b.onclick = () => { pvBereich = b.dataset.v; neu(); });
@@ -1521,10 +1545,10 @@ function zeichneKontakte(D) {
   } else {
     gInhalt = `<p class="kl">${g0 ? `<b>Heute ${g0}×</b> · ` : ""}${g7} in den nächsten 7 Tagen · ${g30} in 30 Tagen. Namen mit „Namen einblenden“.</p>`;
   }
-  h += card(`Geburtstage${namenFreigeschaltet() && !namenSichtbar() ? ` <button class="icon-btn" id="btn-namen-g">Namen einblenden (Face ID)</button>` : ""}`, gInhalt,
+  h += card(`Geburtstage${namenFreigeschaltet() && !namenSichtbar() ? ` <button class="icon-btn" id="btn-namen-g">Namen einblenden</button>` : ""}`, gInhalt,
     `${zahl(GT.length)} Kontakte mit Geburtstag · jeden Morgen zusätzlich per Mail`);
   const sichtbar = namenSichtbar() && Object.keys(KN).length > 0;
-  const knopf = namenFreigeschaltet() ? ` <button class="icon-btn" id="btn-namen-k">${namenSichtbar() ? "Namen ausblenden" : "Namen einblenden (Face ID)"}</button>` : "";
+  const knopf = namenFreigeschaltet() ? ` <button class="icon-btn" id="btn-namen-k">${namenSichtbar() ? "Namen ausblenden" : "Namen einblenden"}</button>` : "";
   const q = kSuche.trim().toLowerCase();
   const zeilen = L.filter(a => !q || (KN[a.k] && (KN[a.k].name + " " + KN[a.k].details.map(d => d.join(" ")).join(" ")).toLowerCase().includes(q))
                           || a.felder.join(" ").toLowerCase().includes(q)).map(a => {
@@ -1545,21 +1569,13 @@ function zeichneKontakte(D) {
   if (s) s.oninput = e => { kSuche = e.target.value; const pos = e.target.selectionStart; zeichneKontakte(D); const n = $("#k-such"); n.focus(); n.setSelectionRange(pos, pos); };
   document.querySelectorAll("#seg-kdb button").forEach(b => b.onclick = () => { kdbSicht = b.dataset.v; zeichneKontakte(D); requestAnimationFrame(diagrammeZeichnen); });
   const bg = $("#btn-namen-g");
-  if (bg) bg.onclick = async () => {
-    bg.disabled = true;
-    try { await namenEinblenden(); zeichneKontakte(D); }
-    catch (e) { bg.disabled = false; if (e.name !== "NotAllowedError") hinweisBanner(esc(e.message || String(e))); }
-  };
+  if (bg) bg.onclick = namenSchalten;
   const bn = $("#btn-namen-k");
-  if (bn) bn.onclick = async () => {
-    if (namenSichtbar()) { NAMEN = {}; zeichneKontakte(D); return; }
-    bn.disabled = true;
-    try { await namenEinblenden(); zeichneKontakte(D); }
-    catch (e) { bn.disabled = false; if (e.name !== "NotAllowedError") hinweisBanner(esc(e.message || String(e))); }
-  };
+  if (bn) bn.onclick = namenSchalten;
 }
 
 function zeichnen() {
+  namenKnopf();
   for (const k in plaetze) delete plaetze[k];
   const D = DATEN, S1 = css("--s1"), S2 = css("--s2"), S3 = css("--s3"), S4 = css("--s4");
   $("#stand").textContent = "Stand " + datumDe(D.stand.slice(0, 10)) + ", " + D.stand.slice(11, 16) + " Uhr";

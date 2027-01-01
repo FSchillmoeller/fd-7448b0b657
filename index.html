@@ -198,6 +198,7 @@ select { font: inherit; font-size: 13px; color: var(--t1); background: var(--car
 .steps li { margin-bottom: 8px; }
 footer { color: var(--t3); font-size: 12px; margin-top: 18px; }
 footer details { margin-top: 6px; }
+@media (max-width: 600px) { header { flex-wrap: wrap; } header > div { flex: 1 1 100%; } header .icon-btn { padding-left: 8px; padding-right: 8px; margin-bottom: 4px; } }
 </style>
 </head>
 <body>
@@ -246,7 +247,7 @@ footer details { margin-top: 6px; }
   <div id="app" hidden>
     <header>
       <div><h1>Finanzen</h1><div class="stand" id="stand"></div></div>
-      <div><button class="icon-btn" id="btn-neu">Aktualisieren</button> <button class="icon-btn" id="btn-sicherheit">Sicherheit</button> <button class="icon-btn" id="btn-sperren">Sperren</button></div>
+      <div><button class="icon-btn" id="btn-neu">Aktualisieren</button> <button class="icon-btn" id="btn-namen-alle" aria-pressed="false" hidden>Namen einblenden</button> <button class="icon-btn" id="btn-sicherheit">Sicherheit</button> <button class="icon-btn" id="btn-sperren">Sperren</button></div>
     </header>
     <nav>
       <div class="bereiche" role="tablist" aria-label="Bereich">
@@ -334,14 +335,14 @@ footer details { margin-top: 6px; }
     <footer id="fuss"></footer>
   </div>
 </div>
-<link rel="stylesheet" href="crm.css?v=ed2abc4e8b">
-<link rel="stylesheet" href="aufgaben.css?v=ed2abc4e8b">
-<link rel="stylesheet" href="board.css?v=ed2abc4e8b">
-<script src="app.js?v=ed2abc4e8b"></script>
-<script src="crm.js?v=ed2abc4e8b"></script>
-<script src="aufgaben.js?v=ed2abc4e8b"></script>
-<script src="board.js?v=ed2abc4e8b"></script>
-<script src="immo.js?v=ed2abc4e8b"></script>
-<script src="tag.js?v=ed2abc4e8b"></script>
+<link rel="stylesheet" href="crm.css?v=5430430f60">
+<link rel="stylesheet" href="aufgaben.css?v=5430430f60">
+<link rel="stylesheet" href="board.css?v=5430430f60">
+<script src="app.js?v=5430430f60"></script>
+<script src="crm.js?v=5430430f60"></script>
+<script src="aufgaben.js?v=5430430f60"></script>
+<script src="board.js?v=5430430f60"></script>
+<script src="immo.js?v=5430430f60"></script>
+<script src="tag.js?v=5430430f60"></script>
 </body>
 </html>
