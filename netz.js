@@ -1,9 +1,9 @@
 "use strict";
 /* Empfehlungen (mit Belohnung), Netzwerk („wen kenne ich über wen“) und Bewertungen.
    Daten kommen mit board.enc (Namensschlüssel), Änderungen gehen über bdOp in denselben Briefkasten (netzwerk.py). */
-const NZ_ICH = "Fabian", NZ_FARBEN = ["#1f62b0", "#1a9467", "#d99a14", "#e0702f", "#7a55b8", "#b93a6b", "#2a8fa3", "#6b7a2a"];
+const NZ_ICH = "Fabian", NZ_FARBEN = ["#1f62b0", "#1a9467", "#d99a14", "#e0702f", "#7a55b8", "#b93a6b", "#2a8fa3", "#6b7a2a", "#8a5a3c", "#51606f"];
 const NZ_GRUPPEN = ["Familie", "Freunde", "Kunden", "Kollegen", "Geschäftspartner"];
-let nzSuche = "", nzFilter = "alle", nzZoom = 0, bwSuche = "", bwPortal = "alle";
+let nzSuche = "", nzFilter = "alle", nzNur = "kunden", nzZoom = 0, bwSuche = "", bwPortal = "alle";
 
 // ------------------------------------------------------------------ Stand (wie netzwerk.py, für die Sofort-Anzeige)
 function nzStand() {
@@ -23,6 +23,12 @@ function nzStand() {
   return { netz: liste(d.netz), gruppen: d.gruppen, bew: liste(d.bew), portale: d.portale };
 }
 const nzNeueId = p => p + [...zufall(5)].map(x => x.toString(16).padStart(2, "0")).join("");
+// Kunde? Kommt fertig vom Mac (netzwerk.kunden); frisch im Dashboard eingetragene Nummern zählen sofort mit
+function nzKunden(S) {
+  const M = new Map(Object.entries(BD.netz_kunden || {}).map(([n, r]) => [bdNorm(n), r]));
+  for (const x of S.netz) if (!x.archiviert && x.kundennr) { const k = bdNorm(x.name), r = M.get(k) || { nr: [], ohne: 0, offen: [] }; if (!r.nr.includes(x.kundennr)) M.set(k, { nr: r.offen.length ? [x.kundennr] : [...r.nr, x.kundennr], ohne: 0, offen: [] }); }
+  return M;
+}
 const nzNeueste = (a, b) => (b.datum || "").localeCompare(a.datum || "") || (a.name || "").localeCompare(b.name || "", "de");
 const nzPasst = (q, ...t) => { const n = bdNorm(q); return !n || n.split(" ").every(w => bdNorm(t.join(" ")).includes(w)); };
 function nzDatum(e) {
@@ -62,6 +68,7 @@ function nzEmpfZeichnen(ziel, S) {
       <button class="bd-neu nz-neu">Neue Empfehlung</button></div>
     <div class="nz-liste"></div>
     <div class="nz-kopf"><h2>Netzwerk</h2><span class="nz-zahl">Wen kenne ich über wen?</span>
+      <span class="seg nz-nur">${[["kunden", "Kunden"], ["alle", "Alle"]].map(([k, t]) => `<button data-v="${k}" aria-pressed="${k === nzNur}">${t}</button>`).join("")}</span>
       <button class="nz-knopf" data-zoom="-1" aria-label="Kleiner">−</button><button class="nz-knopf" data-zoom="1" aria-label="Größer">+</button>
       <button class="nz-knopf nz-kontakt">Kontakt eintragen</button></div>
     <div class="nz-netz"></div><div class="nz-legende"></div>
@@ -81,6 +88,7 @@ function nzEmpfZeichnen(ziel, S) {
   if (alt) { const n = $(".nz-netz", ziel); n.scrollLeft = alt[0]; n.scrollTop = alt[1]; }
   $(".nz-such", ziel).oninput = ev => { nzSuche = ev.target.value; liste(); };
   ziel.querySelectorAll(".nz-filter button").forEach(b => b.onclick = () => { nzFilter = b.dataset.v; ziel.querySelectorAll(".nz-filter button").forEach(x => x.setAttribute("aria-pressed", x === b)); liste(); });
+  ziel.querySelectorAll(".nz-nur button").forEach(b => b.onclick = () => { nzNur = b.dataset.v; ziel.querySelectorAll(".nz-nur button").forEach(x => x.setAttribute("aria-pressed", x === b)); nzNetz($(".nz-netz", ziel), $(".nz-legende", ziel), S); nzMarkieren(ziel); });
   $(".nz-neu", ziel).onclick = () => nzEditor({ art: "empfehlung" });
   $(".nz-kontakt", ziel).onclick = () => nzEditor({ art: "bekannt" });
   ziel.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => { nzZoom = Math.max(-3, Math.min(4, nzZoom + Number(b.dataset.zoom))); nzNetz($(".nz-netz", ziel), $(".nz-legende", ziel), S); nzMarkieren(ziel); });
@@ -102,35 +110,47 @@ function nzBaum(S) {
     kind.eltern = von; kind.art = x.art; von.kinder.push(kind);
   }
   for (const [n, g] of Object.entries(S.gruppen)) { const p = P.get(bdNorm(n)); if (p) p.gruppe = g; }
-  return { P, quer, wurzeln: [...P.values()].filter(p => !p.eltern) };
+  const K = nzKunden(S); for (const p of P.values()) p.kunde = K.has(p.k);
+  if (nzNur === "kunden") {   // nur Kunden – wer kein Kunde ist, bleibt nur als Verbindung zu einem Kunden stehen
+    const bleibt = p => { p.kinder = p.kinder.filter(bleibt); return p.kunde || p.kinder.length > 0; };
+    const weg = new Set([...P.values()].filter(p => !p.eltern && !bleibt(p))), da = new Set(), sammle = p => { da.add(p); p.kinder.forEach(sammle); };
+    [...P.values()].filter(p => !p.eltern && !weg.has(p)).forEach(sammle);
+    for (const [k, p] of [...P]) if (!da.has(p)) P.delete(k);
+  }
+  return { P, quer: quer.filter(([a, b]) => P.has(a.k) && P.has(b.k)), wurzeln: [...P.values()].filter(p => !p.eltern) };
 }
 function nzNetz(box, legende, S) {
   const { P, quer, wurzeln } = nzBaum(S);
   if (!P.size) { box.innerHTML = `<div class="nz-leer">Sobald Empfehlungen oder Kontakte eingetragen sind, entsteht hier dein Netzwerk.</div>`; legende.innerHTML = ""; return; }
   const gruppen = [...new Set(wurzeln.map(p => p.gruppe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
   const alle = [...new Set([...P.values()].map(p => p.gruppe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")), farbe = g => g ? NZ_FARBEN[alle.indexOf(g) % NZ_FARBEN.length] : "#5f83b0";
-  const sterne = new Set(S.bew.filter(b => !b.archiviert).map(b => bdNorm(b.name)));
-  const summe = n => n.kinder.reduce((s, k) => s + bl(k), 0), bl = n => n.kinder.length ? Math.max(n.gruppenname ? 4 : 1, summe(n)) : 1, tief = n => 1 + Math.max(0, ...n.kinder.map(tief));
+  const sterne = S.bew.filter(b => !b.archiviert).map(b => bdNorm(b.name).split(" ")).filter(w => w.length > 1 && w.every(x => x.length > 2));   // nur volle Namen, auch bei Paaren („Nine und Jens …“)
+  const bewertet = k => { const w = k.split(" "); return sterne.some(b => b.every(x => w.includes(x))); };
+  const summe = n => n.kinder.reduce((s, k) => s + bl(k), 0), bl = n => n.kinder.length ? Math.max(n.gruppenname ? 3 : 1, summe(n)) : 1, tief = n => 1 + Math.max(0, ...n.kinder.map(tief));
   const sortiert = L => L.slice().sort((a, b) => bl(b) - bl(a) || a.name.localeCompare(b.name, "de"));
   const mitte = { kinder: [...gruppen.map(g => ({ gruppenname: g, gruppe: g, kinder: sortiert(wurzeln.filter(p => p.gruppe === g)) })), ...sortiert(wurzeln.filter(p => !p.gruppe))] };
-  const blaetter = summe(mitte), tiefe = tief(mitte) - 1, schritt = Math.max(150, (blaetter * 21) / (2 * Math.PI) / Math.max(1, tiefe - .4));
+  const blaetter = summe(mitte), tiefe = tief(mitte) - 1, schritt = Math.max(190, (blaetter * 21) / (2 * Math.PI) / Math.max(1, tiefe - .4));
   const rand = [-60, -60, 60, 60];   // links, oben, rechts, unten
   const pos = (w, r) => [Math.cos(w) * r, Math.sin(w) * r], kanten = [], knoten = [];
   const lege = (n, von, bis, ebene, g) => {
     n.w = (von + bis) / 2; n.r = ebene * schritt; n.f = farbe(g);
     let a = von; const ges = summe(n);
+    const start = n.gruppenname ? Math.max(n.r, 62 + Math.min(36, n.gruppenname.length) * 6.9 + 22) : n.r;
     for (const k of n.kinder) {
       const b = a + (bis - von) * bl(k) / ges; lege(k, a, b, ebene + 1, k.gruppe || g); a = b;
-      const [x1, y1] = pos(n.w, n.r), [x2, y2] = pos(k.w, k.r), m = n.r + schritt / 2, [c1, d1] = pos(n.w, n.r ? m : 0), [c2, d2] = pos(k.w, m);
+      const [x1, y1] = pos(n.w, start), [x2, y2] = pos(k.w, k.r), m = (start + k.r) / 2, [c1, d1] = pos(n.w, n.r ? m : 0), [c2, d2] = pos(k.w, m);
       kanten.push(`<path class="kante ${k.art === "bekannt" ? "bek" : ""}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}C${c1.toFixed(1)} ${d1.toFixed(1)} ${c2.toFixed(1)} ${d2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`);
     }
     if (!ebene) return;
-    const [x, y] = pos(n.w, n.r), grad = n.w * 180 / Math.PI, links = Math.cos(n.w) < 0, stern = n.k && sterne.has(n.k), innen = n.kinder.length > 0;
-    const t = (n.gruppenname || n.name) + (stern ? " ★" : ""), kurz = t.length > 26 ? t.slice(0, 25) + "…" : t;
+    const [x, y] = pos(n.w, n.r), grad = n.w * 180 / Math.PI, links = Math.cos(n.w) < 0, stern = n.k && bewertet(n.k), innen = n.kinder.length > 0;
+    const t = (n.gruppenname || n.name) + (stern ? " ★" : ""), max = n.gruppenname ? 36 : innen ? 24 : 30, kurz = t.length > max ? t.slice(0, max - 1) + "…" : t;
     const [ex, ey] = pos(n.w, n.r + 24 + kurz.length * 7.2); rand[0] = Math.min(rand[0], ex - 16); rand[1] = Math.min(rand[1], ey - 16); rand[2] = Math.max(rand[2], ex + 16); rand[3] = Math.max(rand[3], ey + 16);
-    if (n.gruppenname) { const b = kurz.length * 7.6 + 22; knoten.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="${-b / 2}" y="-14" width="${b}" height="28" rx="14" fill="${n.f}"/><text text-anchor="middle" y="5" fill="#fff" font-weight="650" font-size="13.5">${esc(kurz)}</text></g>`); return; }
+    if (n.gruppenname) {   // Schild in Strahlrichtung, damit sich viele Gruppen nicht überdecken
+      const b = kurz.length * 6.9 + 22, [gx, gy] = pos(n.w, 62 + b / 2);
+      knoten.push(`<g transform="translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${(links ? grad + 180 : grad).toFixed(1)})"><rect x="${-b / 2}" y="-12" width="${b}" height="24" rx="12" fill="${n.f}"/><text text-anchor="middle" y="4.5" fill="#fff" font-weight="650" font-size="12.5">${esc(kurz)}</text></g>`); return;
+    }
     knoten.push(`<g class="kn ${innen ? "hat" : ""}" data-p="${esc(n.name)}" tabindex="0" role="button" aria-label="${esc(n.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(links ? grad + 180 : grad).toFixed(1)})">
-      <circle r="14" fill="transparent"/><circle r="${innen ? 7 + Math.min(5, n.kinder.length) : 5}" fill="${n.f}" ${stern ? `stroke="#e0a92e" stroke-width="3"` : ""}/>
+      <circle r="14" fill="transparent"/><circle r="${innen ? 7 + Math.min(5, n.kinder.length) : 5}" fill="${n.kunde ? n.f : "#fff"}" ${stern ? `stroke="#e0a92e" stroke-width="3"` : n.kunde ? "" : `stroke="${n.f}" stroke-width="2"`}/>
       <text x="${(links ? -1 : 1) * (innen ? 17 : 11)}" y="4.5" text-anchor="${links ? "end" : "start"}" paint-order="stroke" stroke="#fff" stroke-width="4">${esc(kurz)}</text></g>`);
   };
   lege(mitte, -Math.PI / 2, 1.5 * Math.PI, 0, "");
@@ -139,7 +159,7 @@ function nzNetz(box, legende, S) {
   box.innerHTML = `<svg width="${breite}" height="${hoehe}" viewBox="${rand[0]} ${rand[1]} ${bw} ${bh}" role="group" aria-label="Netzwerk">${kanten.join("")}${querstriche.join("")}${knoten.join("")}
     <circle r="36" fill="#002551"/><text text-anchor="middle" y="5" fill="#fff" font-weight="650" font-size="15">${NZ_ICH}</text></svg>`;
   if (box.clientWidth) { box.dataset.mitte = "1"; box.scrollLeft = -rand[0] * mass - box.clientWidth / 2; box.scrollTop = -rand[1] * mass - box.clientHeight / 2; }   // „Fabian“ in die Mitte
-  legende.innerHTML = `<span><i class="strich"></i>Empfehlung</span><span><i class="strich g"></i>kenne ich über</span><span><i style="border:3px solid #e0a92e;background:none"></i>hat eine Bewertung geschrieben</span>`
+  legende.innerHTML = `<span><i class="strich"></i>Empfehlung</span><span><i class="strich g"></i>kenne ich über</span><span><i style="border:3px solid #e0a92e;background:none"></i>hat eine Bewertung geschrieben</span><span><i style="border:2px solid #5f83b0;background:none"></i>kein Kunde</span>`
     + alle.map(g => `<span><i style="background:${farbe(g)}"></i>${esc(g)}</span>`).join("") + `<span>Person antippen für Details und Gruppe</span>`;
   box.querySelectorAll(".kn").forEach(g => { g.onclick = () => nzPerson(g.dataset.p); g.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); nzPerson(g.dataset.p); } }; });
 }
@@ -147,9 +167,10 @@ function nzNetz(box, legende, S) {
 // ------------------------------------------------------------------ Fenster
 const nzNamen = S => [...new Set(S.netz.filter(x => !x.archiviert).flatMap(x => [x.name, x.von]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
 function nzPerson(name) {
-  const S = nzStand(), k = bdNorm(name), da = S.netz.filter(x => !x.archiviert), her = da.filter(x => bdNorm(x.name) === k), hin = da.filter(x => bdNorm(x.von) === k), bew = S.bew.filter(b => !b.archiviert && bdNorm(b.name) === k);
+  const S = nzStand(), k = bdNorm(name), kd = nzKunden(S).get(k), da = S.netz.filter(x => !x.archiviert), her = da.filter(x => bdNorm(x.name) === k), hin = da.filter(x => bdNorm(x.von) === k), bew = S.bew.filter(b => !b.archiviert && bdNorm(b.name) === k);
   const schluessel = Object.keys(S.gruppen).find(n => bdNorm(n) === k), gruppe = schluessel ? S.gruppen[schluessel] : "", alle = [...new Set([...NZ_GRUPPEN, ...Object.values(S.gruppen)])];
   const m = modal(`<div class="crm-dkopf"><h2>${esc(name)}</h2><button class="link bd-zu">Schließen</button></div>
+    <p class="kl">${!kd ? "Nicht im Kundenbestand gefunden." : [kd.nr.length ? "Kunde " + kd.nr.map(esc).join(", ") : "", kd.ohne ? "Kunde, noch ohne Kundennummer" : "", kd.offen.length ? "Kunde, aber mehrere mit diesem Namen: bitte beim Eintrag die Kundennummer wählen" : ""].filter(Boolean).join(" · ")}</p>
     ${her.length ? `<p>${her.map(x => `${x.art === "bekannt" ? "Kenne ich über" : "Empfohlen von"} <b>${esc(x.von || "–")}</b>${x.datum ? " am " + nzDatum(x) : ""} <button class="link" data-eintrag="${esc(x.id)}">Bearbeiten</button>`).join("<br>")}</p>` : ""}
     ${bew.length ? `<p>★ Bewertung: ${bew.map(b => esc((S.portale[b.portal] || {}).titel || b.portal) + ", " + nzDatum(b)).join("; ")}</p>` : ""}
     ${hin.length ? `<h3>Über ${esc(name)} kenne ich</h3><ul class="nz-personen">${hin.map(x => `<li><button class="link" data-eintrag="${esc(x.id)}">${esc(x.name)}</button>${x.art === "bekannt" ? "" : ` <span class="kl">${esc({ offen: "Belohnung offen", gesendet: "belohnt", keine: "keine Belohnung nötig" }[x.belohnung] || "Belohnung noch klären")}</span>`}</li>`).join("")}</ul>` : ""}

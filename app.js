@@ -172,7 +172,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "2af344ba78";
+const APP_VERSION = "e5694d4d18";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
