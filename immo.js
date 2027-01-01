@@ -62,6 +62,7 @@ function imBoard(d) {
 function imKarte(d, pid, p) {
   const c = [], V = imVerkaeufe(d, pid), n = imWohnungen(V), preis = V.reduce((s, v) => s + (v.kaufpreis || 0), 0);
   const obj = [...new Set([...V.map(v => v.objekt), ...(p.objekte || [])].filter(Boolean))], ev = (p.verlauf || []).filter(v => v.art === "veranstaltung").length, l = (p.verlauf || []).slice(-1)[0];
+  if ((p.merkmale || []).includes("Branche")) c.push(`<span class="bd-chip">Kollege / Branche</span>`);   // kein Interessent
   if (p.heiss) c.push(`<span class="bd-chip gold">Heiß</span>`);
   if (V.length) c.push(`<span class="bd-chip an">${n ? `${zahl(n)} Wohnung${n === 1 ? "" : "en"}` : "Stellplatz"}${preis ? " · " + tsd(preis) : ""}</span>`);
   obj.forEach(o => c.push(`<span class="bd-chip">${esc(o)}</span>`));
