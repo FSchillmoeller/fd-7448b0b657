@@ -172,7 +172,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "95a4b640bf";
+const APP_VERSION = "f82ca20211";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -378,8 +378,14 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === b.dataset.tab));
   window.scrollTo({ top: 0 });
 });
+const CRM_BEREICHE = ["crm", "aufgaben"];   // „aufgaben“ = bisherige Aufgaben-Listen, erreichbar über den Link unter Aufgaben
+let letzterDashBereich = "privat";
 function bereichWechseln(neu) {
   bereich = neu;
+  const inCrm = CRM_BEREICHE.includes(neu);
+  if (!inCrm) letzterDashBereich = neu;
+  document.querySelectorAll(".ebenen button").forEach(x => x.setAttribute("aria-selected", (x.dataset.ebene === "crm") === inCrm));
+  $(".bereiche").hidden = inCrm;
   document.querySelectorAll(".bereiche button").forEach(x => x.setAttribute("aria-selected", x.dataset.bereich === neu));
   $("#tabs-privat").hidden = neu !== "privat"; $("#tabs-geschaeft").hidden = neu !== "geschaeft"; $("#g-kopf").hidden = neu !== "geschaeft";
   $("#tabs-kontakte").hidden = neu !== "kontakte";
@@ -388,6 +394,7 @@ function bereichWechseln(neu) {
   $("#tabs-social").hidden = neu !== "social";
   document.querySelector(`.tabs button[data-tab="${letzterTab[neu]}"]`).click();
 }
+document.querySelectorAll(".ebenen button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.ebene === "crm" ? "crm" : letzterDashBereich));
 document.querySelectorAll(".bereiche button").forEach(b => b.onclick = () => bereichWechseln(b.dataset.bereich));
 
 // ------------------------------------------------------------------ Format

@@ -455,9 +455,11 @@ function aufgZeichnen() {
   aBinden();
   aZaehler(A_DRINGEND.reduce((s, k) => s + g[k].length, 0));
 }
-function aZaehler(n) {   // Zahl am Knopf „Aufgaben“ (überfällig + heute + nachfassen + reagieren)
-  const b = document.querySelector('.bereiche button[data-bereich="aufgaben"]');
-  if (b) b.innerHTML = "Aufgaben" + (n ? ` <span class="a-badge">${n}</span>` : "");
+function aZaehler(n) {   // Zahl an „CRM“ und am Reiter „Aufgaben“ (überfällig + heute + nachfassen + reagieren)
+  const zahl = n ? ` <span class="a-badge">${n}</span>` : "";
+  const c = document.querySelector('.ebenen button[data-ebene="crm"]'), b = document.querySelector('#tabs-crm button[data-tab="crm-aufgaben"]');
+  if (c) c.innerHTML = "CRM" + zahl;
+  if (b) b.innerHTML = "Aufgaben" + zahl;
 }
 function zeichneAufgaben(D) {
   if (!AUFG && D && D.aufgaben) aZaehler(A_DRINGEND.reduce((s, k) => s + (D.aufgaben[k] || 0), 0));   // ohne Face ID: nur Zahlen

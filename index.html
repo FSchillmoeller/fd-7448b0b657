@@ -48,6 +48,11 @@ h1, .bd-kopf h2 { font-family: "Source Serif 4", ui-serif, Georgia, serif; font-
 button { font: inherit; cursor: pointer; }
 .icon-btn { background: none; border: 1px solid var(--rand); color: var(--t2); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
 nav { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0 10px; margin-bottom: 4px; }
+.ebenen { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.ebenen button { border: 0; background: none; color: var(--t2); padding: 6px 2px 8px; margin-bottom: -1px; border-bottom: 3px solid transparent; font-size: 17px; font-weight: 600; }
+.ebenen button[aria-selected="true"] { color: var(--navy); border-bottom-color: var(--navy); }
+.bereiche[hidden] { display: none; }
+@media (max-width: 560px) { #tabs-crm { scrollbar-width: none; } #tabs-crm .a-badge { display: none; } }   /* Handy: die Zahl steht schon an „CRM“ */
 .bereiche { display: inline-flex; background: var(--line); border-radius: 999px; padding: 3px; gap: 2px; margin-bottom: 8px; }
 .bereiche button { border: 0; background: none; color: var(--t2); padding: 5px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600; }
 .bereiche button[aria-selected="true"] { background: var(--t1); color: var(--bg); }
@@ -251,12 +256,14 @@ footer details { margin-top: 6px; }
       <div><button class="icon-btn" id="btn-neu">Aktualisieren</button> <button class="icon-btn" id="btn-namen-alle" aria-pressed="false" hidden>Namen einblenden</button> <button class="icon-btn" id="btn-sicherheit">Sicherheit</button> <button class="icon-btn" id="btn-sperren">Sperren</button></div>
     </header>
     <nav>
+      <div class="ebenen" role="tablist" aria-label="Dashboard oder CRM">
+        <button role="tab" data-ebene="dashboard" aria-selected="true">Dashboard</button>
+        <button role="tab" data-ebene="crm" aria-selected="false">CRM</button>
+      </div>
       <div class="bereiche" role="tablist" aria-label="Bereich">
         <button role="tab" data-bereich="privat" aria-selected="true">Privat</button>
         <button role="tab" data-bereich="geschaeft" aria-selected="false">Geschäft</button>
-        <button role="tab" data-bereich="aufgaben" aria-selected="false">Aufgaben</button>
         <button role="tab" data-bereich="kontakte" aria-selected="false">Kontakte</button>
-        <button role="tab" data-bereich="crm" aria-selected="false">CRM</button>
         <button role="tab" data-bereich="social" aria-selected="false">Social Media</button>
       </div>
       <div class="tabs" role="tablist" id="tabs-privat">
@@ -336,14 +343,14 @@ footer details { margin-top: 6px; }
     <footer id="fuss"></footer>
   </div>
 </div>
-<link rel="stylesheet" href="crm.css?v=95a4b640bf">
-<link rel="stylesheet" href="aufgaben.css?v=95a4b640bf">
-<link rel="stylesheet" href="board.css?v=95a4b640bf">
-<script src="app.js?v=95a4b640bf"></script>
-<script src="crm.js?v=95a4b640bf"></script>
-<script src="aufgaben.js?v=95a4b640bf"></script>
-<script src="board.js?v=95a4b640bf"></script>
-<script src="immo.js?v=95a4b640bf"></script>
-<script src="tag.js?v=95a4b640bf"></script>
+<link rel="stylesheet" href="crm.css?v=f82ca20211">
+<link rel="stylesheet" href="aufgaben.css?v=f82ca20211">
+<link rel="stylesheet" href="board.css?v=f82ca20211">
+<script src="app.js?v=f82ca20211"></script>
+<script src="crm.js?v=f82ca20211"></script>
+<script src="aufgaben.js?v=f82ca20211"></script>
+<script src="board.js?v=f82ca20211"></script>
+<script src="immo.js?v=f82ca20211"></script>
+<script src="tag.js?v=f82ca20211"></script>
 </body>
 </html>
