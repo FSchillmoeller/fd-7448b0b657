@@ -150,6 +150,7 @@ function bdKarte(k) {
   const c = [], h = bdHeute();
   if (k.wichtig) c.push(`<span class="bd-chip gold">Wichtig</span>`);
   if (k.kundennr) c.push(`<span class="bd-chip">${esc(k.kundennr)}</span>`);
+  if (k.termin_am && k.termin_am.slice(0, 10) >= h) c.push(`<span class="bd-chip an">Termin ${datumDe(k.termin_am.slice(0, 10))}, ${esc(k.termin_am.slice(11, 16))}</span>`);   // aus dem Kalender
   if (k.spalte === "nachbetreuung") {
     c.push(`<button class="bd-chip ${k.bewertung === "erhalten" ? "an" : ""}" data-bd-bewertung title="Antippen zum Weiterschalten">${k.bewertung ? (k.bewertung === "erhalten" ? "✓ " : "") + esc(BD.bewertung[k.bewertung]) : "Bewertung offen"}</button>`);
     c.push(`<button class="bd-chip ${k.empfehlung ? "an" : ""}" data-bd-empfehlung title="Antippen zum Umschalten">${k.empfehlung ? "✓ Empfehlung gefragt" : "Empfehlung offen"}</button>`);
