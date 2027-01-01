@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "0ca587e17e";
+const APP_VERSION = "2ae282b08b";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -238,7 +238,25 @@ function sperren() {
   $("#app").hidden = true; $("#sperre").hidden = false; fehler(""); $("#pw-box").style.display = "none";
 }
 $("#btn-sperren").onclick = sperren;
-$("#btn-neu").onclick = async () => { try { if (await neueVersion()) return; await oeffnenMitDk(DK); } catch (e) { fehler(e.message); } };
+$("#btn-neu").onclick = async () => {   // lädt alles neu (auch CRM und Boards) und zeigt an, was passiert
+  const b = $("#btn-neu");
+  if (b.disabled || !DK) return;
+  b.disabled = true; b.textContent = "Lädt …";
+  let text = "Aktualisiert ✓";
+  try {
+    if (await neueVersion()) return;   // Seite lädt sich mit der neuen Fassung selbst neu
+    CRM_GELADEN = AUFG_GELADEN = BD_GELADEN = Date.now();   // nicht doppelt laden
+    await oeffnenMitDk(DK);
+    if (CRM_NK) { await crmNeuLaden(); crmZeichnen(); }
+    if (CRM_NK) { await aufgNeuLaden(); aufgZeichnen(); }
+    if (CRM_NK) { await bdNeuLaden(); bdZeichnen(); if (BD_FEHLER) throw new Error(BD_FEHLER); }
+  } catch (e) {
+    console.error(e); text = "Aktualisieren";
+    if (DK) hinweisBanner("Aktualisieren hat nicht geklappt. Bitte prüf die Internetverbindung und versuch es noch einmal. <span class=\"kl\">(" + esc(e.message || String(e)) + ")</span>");
+  }
+  b.disabled = false; b.textContent = text;
+  setTimeout(() => { if (!b.disabled) b.textContent = "Aktualisieren"; }, 2500);
+};
 
 // ------------------------------------------------------------------ Sicherheit: weiterer Passkey, Notfallpasswort ändern
 // Beides erzeugt eine neue finanz-zugang.json (Download) – der Mac übernimmt sie aus dem Eingang und ergänzt die bisherigen Einträge.
