@@ -144,7 +144,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "4b2e5b82d3";
+const APP_VERSION = "0ca587e17e";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -200,7 +200,8 @@ async function faceIdOeffnen(auto = false) {
     NK_NEU = null; NAMEN = {};
     await oeffnenMitDk(dk);
     if (typeof crmNachLogin === "function") crmNachLogin(kek, id).then(() => typeof crmZeichnen === "function" && crmZeichnen())
-      .then(() => typeof aufgNachLogin === "function" && aufgNachLogin());
+      .then(() => typeof aufgNachLogin === "function" && aufgNachLogin())
+      .then(() => typeof bdNachLogin === "function" && bdNachLogin());
     if (neuFrei) hinweisBanner("✅ Kundennamen freigeschaltet. Jetzt <b>finanz-zugang.json</b> aus Downloads in den Ordner <b>Eingang</b> ziehen – dann gibt es den Knopf „Namen einblenden“ auch auf deinen anderen Geräten.");
   } catch (e) {
     if (e.name === "NotAllowedError") {
@@ -230,6 +231,7 @@ function sperren() {
   DK = null; DATEN = null; NAMEN = {};
   if (typeof crmSperren === "function") crmSperren();
   if (typeof aufgSperren === "function") aufgSperren();
+  if (typeof bdSperren === "function") bdSperren();
   const cm = document.getElementById("crm-modal"); if (cm) cm.hidden = true;
   const sich = document.getElementById("sicherheit"); if (sich) sich.hidden = true;
   document.querySelectorAll("section").forEach(s => s.innerHTML = "");
@@ -1555,6 +1557,7 @@ function zeichnen() {
   zeichneSocial(D);
   if (typeof zeichneCRM === "function") zeichneCRM(D);
   if (typeof zeichneAufgaben === "function") zeichneAufgaben(D);
+  if (typeof zeichneBeratungsBoard === "function") zeichneBeratungsBoard();
 
   // ---------- Fuß
   const P = D.dokumente.pruefen;
