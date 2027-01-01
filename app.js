@@ -172,7 +172,7 @@ async function oeffnenMitDk(dk) {
 }
 
 // Neue Programmversion? Browser/iPhone halten app.js gern im Speicher – dann einmal frisch laden.
-const APP_VERSION = "c1adab636a";
+const APP_VERSION = "95a4b640bf";
 async function neueVersion() {
   if (APP_VERSION.startsWith("__")) return false;
   try {
@@ -1000,7 +1000,7 @@ function zeichneGImmobilie(D) {
              k.rate ? eur(k.rate) : k.zins_mtl ? eur(k.zins_mtl) + ' <span class="kl">Zins</span>' : "–", eur(k.saldo), eur(k.saldo * a), k.datum ? datumDe(k.datum) : "–"]),
            [`<b>Summe</b>`, "", `<b>${eur(K.reduce((s, k) => s + (k.rate || k.zins_mtl || 0), 0))}</b>`, `<b>${eur(dlSum + kkSum)}</b>`, `<b>${eur((dlSum + kkSum) * a)}</b>`, ""]]) : leer("Keine Konten erfasst."), esc(o.konten_hinweis || ""))
       + (DP.length ? card("Depot (Tilgungsersatz)", tabelle([["Depot"], ["Wertpapier"], ["Stück", 1], ["Kurs", 1], ["Wert", 1], ["eingezahlt", 1], ["Sparrate", 1], [`euer Anteil (${anteilTxt(a)})`, 1]],
-          DP.map(d => [esc(d.name) + ` <span class="kl">${esc(d.inhaber || "")}</span>`, esc(d.papier || ""), (d.stueck || 0).toLocaleString("de-DE"), `${eur(d.kurs)} <span class="kl">${d.kurs_datum ? datumDe(d.kurs_datum) : ""}</span>`,
+          DP.map(d => [esc(d.name) + ` <span class="kl">${esc(d.inhaber || "")}</span>`, esc(d.papier || ""), d.wert_datum ? "–" : (d.stueck || 0).toLocaleString("de-DE"), d.wert_datum ? `<span class="kl">Wert vom ${datumDe(d.wert_datum)}</span>` : `${eur(d.kurs)} <span class="kl">${d.kurs_datum ? datumDe(d.kurs_datum) : ""}</span>`,
             eur(d.wert), d.eingezahlt ? eur(d.eingezahlt) : "–", d.sparrate ? eur(d.sparrate) : "–", eur((d.wert || 0) * a)])),
           [esc(o.depot_hinweis || ""), ...DP.map(d => esc(d.hinweis || ""))].filter(Boolean).join(" · ")) : "")
       + (G.length ? card("Darlehen der Global-Finanz", tabelle([["Darlehen"], ["Ursprung", 1], ["Zins", 1], ["Rate mtl.", 1], ["Stand", 1], ["euer Anteil", 1], ["Stand vom", 1]],
