@@ -153,11 +153,12 @@ const heute = () => new Date().toISOString().slice(0, 10);
 const meineWelt = (d, b) => !!b && !!(d.berater[b] && (d.berater[b].ich || d.berater[b].orga));
 function inWelt(d, p) {
   if (crmWelt === "alle") return true;
-  return crmWelt === "meine" ? meineWelt(d, p.berater) : !meineWelt(d, p.berater);
+  const meine = meineWelt(d, p.berater) || meineWelt(d, p.closer);   // auch als Closer
+  return crmWelt === "meine" ? meine : !meine;
 }
 const zahl = n => Number(n || 0).toLocaleString("de-DE");
 const tsd = v => v == null ? "" : (v >= 1e6 ? (v / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " Mio. €" : Math.round(v / 1000).toLocaleString("de-DE") + " T€");
-const ART = { notiz: "📝", termin: "📅", telefonat: "📞", unterlagen: "📎", mail: "✉️", veranstaltung: "🎓", phase: "➡️", import: "•" };
+const ART = { notiz: "📝", termin: "📅", telefonat: "📞", unterlagen: "📎", mail: "✉️", veranstaltung: "🎓", phase: "➡️", reaktion: "👍", import: "•" };
 function balken(items, fmt = zahl) {
   const mx = Math.max(...items.map(i => i.wert), 1);
   return `<div class="hb">${items.map(i => `<div class="lab" title="${esc(i.label)}">${esc(i.label)}</div>
@@ -190,7 +191,7 @@ function passt(d, p) {
   if (!inWelt(d, p)) return false;
   if (crmBerater === "__ohne" ? !!p.berater : (crmBerater && p.berater !== crmBerater)) return false;
   const q = crmSuche.trim().toLowerCase();
-  if (q && ![p.name, p.email, p.telefon, p.notiz, p.wunsch, p.quelle, p.berater, (p.objekte || []).join(" "), (p.merkmale || []).join(" "), ...(p.verlauf || []).map(v => v.text)].join(" ").toLowerCase().includes(q)) return false;
+  if (q && ![p.name, p.email, p.telefon, p.notiz, p.wunsch, p.quelle, p.berater, p.closer, (p.objekte || []).join(" "), (p.merkmale || []).join(" "), ...(p.verlauf || []).map(v => v.text)].join(" ").toLowerCase().includes(q)) return false;
   return true;
 }
 function crmStatus() {
@@ -277,6 +278,7 @@ function detailOeffnen(pid) {
       ${feld("email", "E-Mail" + mail, p.email, "email")}
       ${feld("telefon", "Telefon" + tel, p.telefon, "tel")}
       <label class="crm-f"><span>Berater</span><select data-f="berater"><option value=""></option>${bl.map(b => `<option ${b === p.berater ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>
+      <label class="crm-f"><span>Closer</span><select data-f="closer"><option value=""></option>${bl.map(b => `<option ${b === p.closer ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>
       ${feld("quelle", "Quelle", p.quelle)}
       ${feld("einwertung", "Einwertung (€)", p.einwertung, "number", 'inputmode="numeric"')}
       ${feld("ek", "Eigenkapital (€)", p.ek, "number", 'inputmode="numeric"')}
