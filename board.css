@@ -69,6 +69,7 @@ body.bd-ziehen, body.bd-ziehen * { cursor: grabbing !important; -webkit-user-sel
 .tg-sub { font-size: 12px; }
 .tg-jetzt { border-color: var(--bd-gold); box-shadow: 0 0 0 1px var(--bd-gold); }
 .tg-fest { cursor: pointer; }
+.tg-fertig { margin-top: 8px; padding: 7px 9px; border-radius: 7px; background: #e8f5ee; color: #14553b; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .tg-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .tg-k { font: inherit; font-size: 12.5px; color: var(--bd-text); background: none; border: 1px solid var(--bd-text2); border-radius: 7px; padding: 5px 9px; cursor: pointer; }
 .tg-k:hover { background: var(--bd-chip); }

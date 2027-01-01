@@ -55,9 +55,9 @@ function tgKarte(a, s) {
   if (a.art === "reagieren") c.push(`<span class="bd-chip">Antworten</span>`);
   c.push(`<span class="bd-chip">${esc(a.fremd ? a.woher : (AUFG.bereiche || {})[a.bereich] || "Sonstiges")}</span>`);
   const k = (op, t) => `<button class="tg-k" data-tg-op="${op}">${t}</button>`;
-  const knoepfe = a.fremd ? "" : a.art === "warten" ? k("antwort", "Antwort da") + k("nachgefasst", "Nachgefasst") : k("erledigt", "✓ Erledigt");
+  const knoepfe = a.fremd ? "" : a.art === "warten" ? k("antwort", "Antwort da") + k("nachgefasst", "Nachgefasst") : k("erledigt", "✓ Erledigt") + (a.fertig_text ? k("dochnicht", "Noch offen") : "");
   return `<div class="bd-karte ${a.fremd ? "tg-fest" : ""}" data-kid="${esc(a.id)}" tabindex="0" role="button"><div class="bd-name">${esc(a.titel)}</div>
-    ${a.kontakt ? `<div class="bd-thema">${esc(a.kontakt)}</div>` : ""}<div class="bd-chips">${c.join("")}</div>${knoepfe ? `<div class="tg-knoepfe">${knoepfe}</div>` : ""}</div>`;
+    ${a.kontakt ? `<div class="bd-thema">${esc(a.kontakt)}</div>` : ""}<div class="bd-chips">${c.join("")}</div>${!a.fremd && a.fertig_text && a.art !== "warten" ? `<div class="tg-fertig"><b>Sieht erledigt aus.</b> ${esc(a.fertig_text)}</div>` : ""}${knoepfe ? `<div class="tg-knoepfe">${knoepfe}</div>` : ""}</div>`;
 }
 function tgVorschlaege() {
   const V = aVorschlaege();
@@ -116,6 +116,7 @@ function tgBinden(ziel, L) {
   ziel.querySelectorAll("[data-tg-op]").forEach(b => b.onclick = () => {
     const aid = b.closest("[data-kid]").dataset.kid, a = L.find(x => x.id === aid), op = b.dataset.tgOp;
     if (op === "antwort") return aAntwort(aid);
+    if (op === "dochnicht") return aOp("aendern", { aid, felder: { fertig_text: null }, text: "Noch offen" });
     if (op === "nachgefasst" && a.faellig) aOp("aendern", { aid, felder: { faellig: null }, text: "Datum entfernt, Frist zum Nachfassen läuft neu" });
     aOp(op, { aid });
   });
