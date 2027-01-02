@@ -112,24 +112,28 @@ function bdOp(art, daten) {
   bdZeichnen();
 }
 const bdAlleSpalten = b => (BD.boards[b] || { spalten: [] }).spalten;
+const bdDatumsfeld = k => k.board === "beratung" ? (BD.vertragsweg || {})[k.spalte] : null;   // „Antrag raus“, „Police da“, „Geld erhalten“
 const bdTitel = (b, s) => (bdAlleSpalten(b).find(x => x[0] === s) || [s, s])[1];
 function bdStand(board) {   // alle Karten eines Boards
   const d = JSON.parse(JSON.stringify(BD.karten || {}));
   const setze = (k, f) => { for (const [n, v] of Object.entries(f || {})) { if (v === "" || v == null || v === false) delete k[n]; else k[n] = v; } };
+  const stempel = (k, zeit) => { const f = bdDatumsfeld(k); if (f && !k[f]) k[f] = zeit.slice(0, 10); };
   for (const op of [...BD_FREMD, ...BD_OFFEN].sort((x, y) => (x.zeit || "").localeCompare(y.zeit || ""))) {
     const zeit = op.zeit || "", log = text => (k.verlauf = k.verlauf || []).push({ zeit, art: op.art, text });
     let k = d[op.kid];
     if (op.art === "neu") {
       if (k) continue;
       k = d[op.kid] = { board: op.board, spalte: op.spalte, pos: op.pos, erstellt: zeit };
-      setze(k, op.felder); log(`Angelegt in „${bdTitel(op.board, op.spalte)}“`);
+      setze(k, op.felder); stempel(k, zeit); log(`Angelegt in „${bdTitel(op.board, op.spalte)}“`);
       continue;
     }
     if (!k) continue;
     if (op.art === "aendern") setze(k, op.felder);
     else if (op.art === "verschieben") {
-      if (op.spalte !== k.spalte) { log(`${bdTitel(k.board, k.spalte)} → ${bdTitel(k.board, op.spalte)}`); if (k.spalte === "spaeter") delete k.wieder_am; }
+      const neuHier = op.spalte !== k.spalte;
+      if (neuHier) { log(`${bdTitel(k.board, k.spalte)} → ${bdTitel(k.board, op.spalte)}`); if (k.spalte === "spaeter") delete k.wieder_am; }
       k.spalte = op.spalte; k.pos = op.pos; setze(k, op.felder);
+      if (neuHier) stempel(k, zeit);
     } else if (op.art === "notiz") log(op.text);
     else if (op.art === "archivieren") { k.archiviert = true; log("Archiviert"); }
     else if (op.art === "zurueckholen") { delete k.archiviert; log("Aus dem Archiv geholt"); }
@@ -139,26 +143,48 @@ function bdStand(board) {   // alle Karten eines Boards
 const bdSortiert = (L, s) => L.filter(k => k.spalte === s && !k.archiviert).sort((x, y) =>
   (s === "spaeter" ? (x.wieder_am || "9999").localeCompare(y.wieder_am || "9999") : 0) || (x.pos || 0) - (y.pos || 0) || (x.erstellt || "").localeCompare(y.erstellt || ""));
 const bdObenPos = (L, s) => Math.min(1, ...L.filter(k => k.spalte === s).map(k => k.pos || 0)) - 1;
+function bdFrist(k) {   // Tag, ab dem bei „Antrag raus“ (Police) und „Police da“ (Abrechnung) nachgefragt werden sollte
+  const f = bdDatumsfeld(k), tage = (BD.fristen || {})[k.spalte];
+  if (!f || !tage || !k[f]) return null;
+  return new Date(Date.parse(k[f]) + tage * 864e5).toISOString().slice(0, 10);
+}
 function bdFaellig(k) {
-  const h = bdHeute();
+  const h = bdHeute(), frist = bdFrist(k);
+  if (frist) return frist <= h;
   return (k.spalte === "spaeter" && k.wieder_am && k.wieder_am <= h) || (k.spalte === "nachbetreuung" && k.service_am && k.service_am <= h);
 }
-const bdPasst = k => { const q = (bdSuche[k.board] || "").trim().toLowerCase(); return !q || [k.name, k.kundennr, k.thema, k.kommentar].join(" ").toLowerCase().includes(q); };
+const bdPasst = k => { const q = (bdSuche[k.board] || "").trim().toLowerCase(); return !q || [k.name, k.kundennr, k.thema, k.kommentar, k.gesellschaft, k.sparte, k.police, k.antragsnr].join(" ").toLowerCase().includes(q); };
 
 // ------------------------------------------------------------------ Darstellung
+const bdEuro = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+function bdVertraege() {   // Verträge ohne Abrechnung, die keine eigene Karte haben (aus der Vertragsliste)
+  const V = BD.vertraege || [];
+  if (!V.length) return "";
+  const nach = new Map();
+  for (const v of V) nach.set(v.kunde, [...(nach.get(v.kunde) || []), v]);
+  return `<details class="bd-archiv bd-vertraege"><summary>Übernahmen und ältere Verträge ohne Abrechnung (${V.length})</summary><ul>${[...nach].map(([kunde, L]) =>
+    `<li><b>${esc(kunde)}</b><ul>${L.map(v => `<li>${esc([v.gesellschaft, v.sparte, v.police].filter(Boolean).join(" · "))}${v.notiz ? ` <span class="kl">${esc(v.notiz)}</span>` : ""}</li>`).join("")}</ul></li>`).join("")}</ul></details>`;
+}
 function bdKarte(k) {
   const c = [], h = bdHeute();
   if (k.wichtig) c.push(`<span class="bd-chip gold">Wichtig</span>`);
   if (k.kundennr) c.push(`<span class="bd-chip">${esc(k.kundennr)}</span>`);
   if (k.termin_am && k.termin_am.slice(0, 10) >= h) c.push(`<span class="bd-chip an">Termin ${datumDe(k.termin_am.slice(0, 10))}, ${esc(k.termin_am.slice(11, 16))}</span>`);   // aus dem Kalender
-  if (k.spalte === "nachbetreuung") {
+  if (bdDatumsfeld(k)) {
+    const tag = k[bdDatumsfeld(k)], spaet = bdFaellig(k);
+    if (tag) c.push(`<span class="bd-chip ${k.spalte === "geld" ? "an" : ""}">${{ antrag: "Eingereicht", police: "Police", geld: "Abgerechnet" }[k.spalte]} ${datumDe(tag)}</span>`);
+    if (k.spalte === "geld" && k.geld_netto) c.push(`<span class="bd-chip an">${bdEuro(k.geld_netto)}</span>`);
+    if (spaet) c.push(`<span class="bd-chip gold">${k.spalte === "antrag" ? "Nach Police fragen" : "Abrechnung fehlt"}</span>`);
+    if (k.spalte === "police" && !k.police) c.push(`<span class="bd-chip rot">Nummer fehlt</span>`);
+  }
+  if (k.spalte === "nachbetreuung" || k.spalte === "bewertung") {
     c.push(`<button class="bd-chip ${k.bewertung === "erhalten" ? "an" : ""}" data-bd-bewertung title="Antippen zum Weiterschalten">${k.bewertung ? (k.bewertung === "erhalten" ? "✓ " : "") + esc(BD.bewertung[k.bewertung]) : "Bewertung offen"}</button>`);
     c.push(`<button class="bd-chip ${k.empfehlung ? "an" : ""}" data-bd-empfehlung title="Antippen zum Umschalten">${k.empfehlung ? "✓ Empfehlung gefragt" : "Empfehlung offen"}</button>`);
-    c.push(`<span class="bd-chip ${k.service_am && k.service_am <= h ? "rot" : ""}">${k.service_am ? "Service am " + datumDe(k.service_am) : "Service ohne Datum"}</span>`);
+    if (k.spalte === "nachbetreuung") c.push(`<span class="bd-chip ${k.service_am && k.service_am <= h ? "rot" : ""}">${k.service_am ? "Service am " + datumDe(k.service_am) : "Service ohne Datum"}</span>`);
   }
   if (k.spalte === "spaeter") c.push(k.wieder_am && k.wieder_am <= h ? `<span class="bd-chip gold">Jetzt ansprechen</span>` : `<span class="bd-chip">${k.wieder_am ? "ab " + datumDe(k.wieder_am) : "ohne Datum"}</span>`);
   return `<div class="bd-karte" data-kid="${esc(k.id)}" tabindex="0" role="button">
-    <div class="bd-name">${esc(k.name)}</div>${k.thema ? `<div class="bd-thema">${esc(k.thema)}</div>` : ""}
+    <div class="bd-name">${esc(k.name)}</div>${k.gesellschaft || k.sparte ? `<div class="bd-thema">${esc([k.gesellschaft, k.sparte].filter(Boolean).join(" · "))}</div>` : ""}${k.thema ? `<div class="bd-thema">${esc(k.thema)}</div>` : ""}
     ${k.kommentar ? `<div class="bd-komm">${esc(k.kommentar)}</div>` : ""}<div class="bd-chips">${c.join("")}</div></div>`;
 }
 function bdSpalte([s, titel, platz], L) {
@@ -190,17 +216,19 @@ function bdBoardZeichnen(board) {
     return;
   }
   const L = bdStand(board), S = bdAlleSpalten(board), suche = bdSuche[board] || "", aktiv = L.filter(k => !k.archiviert), faellig = aktiv.filter(bdFaellig).length, archiv = L.filter(k => k.archiviert);
-  const links = ($(".bd-spalten", ziel) || {}).scrollLeft || 0, archivOffen = !!$(".bd-archiv[open]", ziel);
+  const links = ($(".bd-spalten", ziel) || {}).scrollLeft || 0, archivOffen = !!$(".bd-archiv[open]:not(.bd-vertraege)", ziel), vertraegeOffen = !!$(".bd-vertraege[open]", ziel);
   ziel.innerHTML = `<div class="bd"><div class="bd-kopf"><h2>${esc(BD.boards[board].titel)}</h2>
       <span class="bd-info">${aktiv.length} Karte${aktiv.length === 1 ? "" : "n"}${faellig ? ` · <b>${faellig} fällig</b>` : ""}</span>
       <input type="search" class="bd-such" placeholder="Karte suchen" aria-label="Karte suchen" value="${esc(suche)}">
       <button class="bd-neu" data-bd-neu="${S[0][0]}">Neue Karte</button></div>
     <div class="bd-spalten">${S.filter(s => s[2] === "oben").map(s => bdSpalte(s, L)).join("")}</div>
     <div class="bd-unten">${S.filter(s => s[2] === "unten").map(s => bdSpalte(s, L)).join("")}</div>
+    ${board === "beratung" ? bdVertraege() : ""}
     ${archiv.length ? `<details class="bd-archiv" ${archivOffen ? "open" : ""}><summary>Archiv (${archiv.length})</summary><ul>${archiv.map(k => `<li>${esc(k.name)} <button class="bd-leise" data-bd-zurueck="${esc(k.id)}">Zurückholen</button></li>`).join("")}</ul></details>` : ""}
     <div class="bd-status" role="status"></div>
     <div class="bd-hinweis">Karte ziehen zum Verschieben, auf dem iPhone vorher kurz gedrückt halten. Antippen öffnet die Karte.</div></div>`;
   $(".bd-spalten", ziel).scrollLeft = links;
+  if (vertraegeOffen && $(".bd-vertraege", ziel)) $(".bd-vertraege", ziel).open = true;
   const karte = el => L.find(k => k.id === el.closest("[data-kid]").dataset.kid);
   ziel.querySelectorAll("[data-bd-neu]").forEach(b => b.onclick = () => bdEditor(board, null, b.dataset.bdNeu));
   ziel.querySelectorAll("[data-bd-zurueck]").forEach(b => b.onclick = () => bdOp("zurueckholen", { kid: b.dataset.bdZurueck }));
@@ -395,9 +423,13 @@ function bdEditor(board, kid, spalteNeu) {
       <label class="crm-f"><span>Spalte</span><select class="bd-sp">${bdAlleSpalten(board).map(([s, t]) => `<option value="${s}" ${s === k.spalte ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
       <div>${feld("kundennr", "Kundennummer", k.kundennr, "text", `placeholder="kommt über den Namen" autocomplete="off"`)}<div class="bd-wer kl"></div></div>
       ${feld("thema", "Thema", k.thema, "text", `placeholder="${esc(BD.boards[board].beispiel || "z. B. Altersvorsorge")}"`)}
-      ${nur("nachbetreuung", wahl("bewertung", "Bewertung", [["", "Offen"], ...Object.entries(BD.bewertung)], k.bewertung)
-        + feld("service_am", "Nächster Service am", k.service_am, "date")
+      ${board === "beratung" ? nur("antrag police geld", feld("gesellschaft", "Gesellschaft", k.gesellschaft) + feld("sparte", "Sparte", k.sparte)
+        + feld("antragsnr", "Antragsnummer", k.antragsnr) + feld("police", "Policennummer", k.police)
+        + feld("eingereicht_am", "Eingereicht am", k.eingereicht_am, "date") + feld("police_am", "Police erhalten am", k.police_am, "date")
+        + feld("geld_am", "Abgerechnet am", k.geld_am, "date")) : ""}
+      ${nur("nachbetreuung bewertung", wahl("bewertung", "Bewertung", [["", "Offen"], ...Object.entries(BD.bewertung)], k.bewertung)
         + `<label class="crm-f crm-check"><input type="checkbox" data-f="empfehlung" ${k.empfehlung ? "checked" : ""}> Empfehlung gefragt</label>`)}
+      ${nur("nachbetreuung", feld("service_am", "Nächster Service am", k.service_am, "date"))}
       ${nur("spaeter", feld("wieder_am", "Wieder ansprechen am", k.wieder_am, "date"))}
       <label class="crm-f crm-check"><input type="checkbox" data-f="wichtig" ${k.wichtig ? "checked" : ""}> Wichtig</label>
     </div>
@@ -405,7 +437,7 @@ function bdEditor(board, kid, spalteNeu) {
     ${kid ? `<label class="crm-f"><span>Neue Notiz für den Verlauf</span><textarea class="bd-notiz" rows="2"></textarea></label>` : ""}
     <div class="crm-zeile"><button class="crm-btn bd-ok">${kid ? "Speichern" : "Karte anlegen"}</button>${kid ? `<button class="link bd-arch">Archivieren</button>` : ""}<span class="rot bd-meld"></span></div>
     ${verlauf ? `<h3>Verlauf</h3><ul class="crm-verlauf">${verlauf}</ul>` : ""}`);
-  const sp = $(".bd-sp", m), zeigen = () => m.querySelectorAll("[data-nur]").forEach(x => x.style.display = x.dataset.nur === sp.value ? "contents" : "none");
+  const sp = $(".bd-sp", m), zeigen = () => m.querySelectorAll("[data-nur]").forEach(x => x.style.display = x.dataset.nur.split(" ").includes(sp.value) ? "contents" : "none");
   sp.onchange = () => { zeigen(); const w = $('[data-f="wieder_am"]', m); if (sp.value === "spaeter" && !w.value) w.value = bdInMonaten(3); };
   zeigen();
   $(".bd-zu", m).onclick = modalZu;
@@ -416,7 +448,7 @@ function bdEditor(board, kid, spalteNeu) {
     const f = {}, meld = t => { $(".bd-meld", m).textContent = t; };
     m.querySelectorAll("[data-f]").forEach(el => {
       const n = el.closest("[data-nur]");
-      if (!n || n.dataset.nur === sp.value) f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value.trim();
+      if (!n || n.dataset.nur.split(" ").includes(sp.value)) f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value.trim();
     });
     if (!f.name) return meld("Bitte einen Namen eingeben.");
     if (sp.value === "spaeter" && !f.wieder_am) return meld("Bitte ein Datum zum Wiederansprechen wählen.");
